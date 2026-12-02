@@ -79,7 +79,176 @@
     },
     {
       "name": "Billing Service",
-      "item": []
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Billing service is UP\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.service).to.eql(\"billing\");",
+                  "    pm.expect(data.status).to.eql(\"UP\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5003/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "5003",
+              "path": ["health"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get BASIC Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"BASIC plan information is correct\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.plan_code).to.eql(\"BASIC\");",
+                  "    pm.expect(data.plan_name).to.eql(\"Basic Health\");",
+                  "    pm.expect(data.coverage_percent).to.eql(50);",
+                  "    pm.expect(data.max_coverage).to.eql(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5003/api/billing/plans/BASIC",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "5003",
+              "path": ["api", "billing", "plans", "BASIC"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get GOLD Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"GOLD plan information is correct\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.plan_code).to.eql(\"GOLD\");",
+                  "    pm.expect(data.plan_name).to.eql(\"Gold Care\");",
+                  "    pm.expect(data.coverage_percent).to.eql(80);",
+                  "    pm.expect(data.max_coverage).to.eql(500);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5003/api/billing/plans/GOLD",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "5003",
+              "path": ["api", "billing", "plans", "GOLD"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get STAFF Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"STAFF plan information is correct\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.plan_code).to.eql(\"STAFF\");",
+                  "    pm.expect(data.plan_name).to.eql(\"University Staff\");",
+                  "    pm.expect(data.coverage_percent).to.eql(100);",
+                  "    pm.expect(data.max_coverage).to.eql(300);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5003/api/billing/plans/STAFF",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "5003",
+              "path": ["api", "billing", "plans", "STAFF"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Invalid Plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Invalid plan returns 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test(\"Error format is correct\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.error.code).to.eql(\"NOT_FOUND\");",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:5003/api/billing/plans/INVALID",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "5003",
+              "path": ["api", "billing", "plans", "INVALID"]
+            }
+          },
+          "response": []
+        }
+      ]
     },
     {
       "name": "Doctor & Schedule Service",
