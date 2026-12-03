@@ -25,7 +25,7 @@ MediBook-6 is a clinic appointment and billing system built using Service-Orient
 | 3 | Name | ID | Patient Service |
 | 4 | Mohamed Abdallah Galal Hefnawy | 20231144 | Billing Service |
 | 5 | Name | ID | Notification Service, Testing & Integration |
-| 6 | Name | ID | JSP Frontend |
+| 6 | Mohamed Sheref Abdelazeem | 20231142 | JSP Frontend |
 
 ## 4. Technology Stack
 
