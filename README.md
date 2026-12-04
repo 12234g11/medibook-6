@@ -18,14 +18,16 @@ MediBook-6 is a clinic appointment and billing system built using Service-Orient
 
 ## 3. Team Members
 
+
 | Member | Name | Student ID | Responsibility |
 |---|---|---|---|
 | 1 | Yasser Khaled Fath Elbab | 20231203 | Database, Project Setup & Appointment Service |
 | 2 | Ahmed Sheref Sayed | 20230542 | Doctor & Schedule Service |
-| 3 | Name | ID | Patient Service |
+| 3 | Mohamed Sherif Mohamed Ibrahim | 20230340 | Patient Service |
 | 4 | Mohamed Abdallah Galal Hefnawy | 20231144 | Billing Service |
 | 5 | Name | ID | Notification Service, Testing & Integration |
-| 6 | Name | ID | JSP Frontend |
+| 6 | Mohamed Sheref Abdelazeem | 20231142 | JSP Frontend |
+
 
 ## 4. Technology Stack
 
