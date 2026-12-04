@@ -4,27 +4,39 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;
 
-public class ConfigUtil {
+/** Reads config.properties, the single place for service URLs and the team number. */
+public final class ConfigUtil {
+
     private static final Properties PROPS = new Properties();
 
     static {
         try (InputStream in = ConfigUtil.class.getClassLoader().getResourceAsStream("config.properties")) {
-            if (in != null) {
-                PROPS.load(in);
+            if (in == null) {
+                throw new IllegalStateException("config.properties is missing");
             }
-        } catch (IOException ignored) {
+            PROPS.load(in);
+        } catch (IOException e) {
+            throw new IllegalStateException("config.properties could not be read", e);
         }
     }
 
-    public static String get(String key, String defaultValue) {
-        return PROPS.getProperty(key, defaultValue);
+    private ConfigUtil() {
     }
 
-    public static int getTeamNumber() {
-        try {
-            return Integer.parseInt(PROPS.getProperty("team.number", "6").trim());
-        } catch (NumberFormatException e) {
-            return 6;
+    public static String get(String key) {
+        String value = PROPS.getProperty(key);
+        if (value == null || value.trim().isEmpty()) {
+            throw new IllegalStateException("Missing setting in config.properties: " + key);
         }
+        return value.trim();
+    }
+
+    /** Base URL of a service, without a trailing slash. */
+    public static String serviceUrl(String key) {
+        return get(key).replaceAll("/+$", "");
+    }
+
+    public static String getClinicName() {
+        return "MediBook-" + get("team.number");
     }
 }

@@ -1,10 +1,12 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
+<%@page import="com.medibook.webapp.util.ConfigUtil"%>
+<%@page import="com.medibook.webapp.util.View"%>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MediBook - Patient Login</title>
+    <title><%= ConfigUtil.getClinicName() %> - Patient Login</title>
     <style>
         body { font-family: Arial, sans-serif; background: #f4f7fa; margin: 0; padding: 40px; }
         .card { max-width: 440px; margin: auto; background: #fff; padding: 28px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
@@ -22,7 +24,7 @@
 </head>
 <body>
 <div class="card">
-    <h2>Sign In to MediBook</h2>
+    <h2>Sign In to <%= ConfigUtil.getClinicName() %></h2>
 
     <%
         if ("1".equals(request.getParameter("registered"))) {
@@ -33,7 +35,7 @@
         String errorMessage = (String) request.getAttribute("errorMessage");
         if (errorMessage != null && !errorMessage.isEmpty()) {
     %>
-        <div class="error"><%= errorMessage %></div>
+        <div class="error"><%= View.escape(errorMessage) %></div>
     <%
         }
     %>
@@ -42,7 +44,7 @@
         <div class="field">
             <label for="email">Email</label>
             <input type="email" id="email" name="email" required
-                   value="<%= request.getAttribute("email") != null ? request.getAttribute("email") : "" %>">
+                   value="<%= View.escape(request.getAttribute("email")) %>">
         </div>
         <div class="field">
             <label for="password">Password</label>
@@ -52,7 +54,7 @@
     </form>
 
     <div class="footer-link">
-        New patient? <a href="register.jsp">Create an account</a>
+        New patient? <a href="register">Create an account</a>
     </div>
 </div>
 </body>
