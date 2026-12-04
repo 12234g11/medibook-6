@@ -1,5 +1,5 @@
 CREATE USER 'clinic_user'@'localhost'
-IDENTIFIED BY 'YOUR_PASSWORD';
+IDENTIFIED BY 'your_local_password';
 
 GRANT SELECT, INSERT, UPDATE
 ON clinic_system.*
