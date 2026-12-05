@@ -1,6 +1,7 @@
 
 from flask import Flask, jsonify
 import mysql.connector
+from werkzeug.exceptions import HTTPException
 import config
 
 app = Flask(__name__)
@@ -114,26 +115,23 @@ def get_insurance_plan(plan_code):
 
 
 # JSON error handlers
-@app.errorhandler(404)
-def handle_not_found(error):
+@app.errorhandler(HTTPException)
+def handle_http_error(error):
+    codes = {
+        400: "VALIDATION_ERROR",
+        404: "NOT_FOUND",
+        405: "METHOD_NOT_ALLOWED"
+    }
     return error_response(
-        "NOT_FOUND",
-        "The requested resource was not found",
-        404
+        codes.get(error.code, "HTTP_ERROR"),
+        error.description,
+        error.code
     )
 
 
-@app.errorhandler(405)
-def handle_method_not_allowed(error):
-    return error_response(
-        "METHOD_NOT_ALLOWED",
-        "The requested method is not allowed",
-        405
-    )
-
-
-@app.errorhandler(500)
-def handle_internal_error(error):
+@app.errorhandler(Exception)
+def handle_unexpected_error(error):
+    app.logger.exception("Unexpected Billing Service error")
     return error_response(
         "INTERNAL_SERVER_ERROR",
         "An unexpected server error occurred",
@@ -146,5 +144,5 @@ if __name__ == "__main__":
     app.run(
         host="127.0.0.1",
         port=config.PORT,
-        debug=True
+        debug=False
     )

@@ -25,7 +25,7 @@ MediBook-6 is a clinic appointment and billing system built using Service-Orient
 | 2 | Ahmed Sheref Sayed | 20230542 | Doctor & Schedule Service |
 | 3 | Mohamed Sherif Mohamed Ibrahim | 20230340 | Patient Service |
 | 4 | Mohamed Abdallah Galal Hefnawy | 20231144 | Billing Service |
-| 5 | Name | ID | Notification Service, Testing & Integration |
+| 5 | Omar Betawy | 20230263 | Notification Service, Testing & Integration |
 | 6 | Mohamed Sheref Abdelazeem | 20231142 | JSP Frontend |
 
 
@@ -61,7 +61,7 @@ The project uses mysql-connector-python and parameterized SQL.
 3. Execute database/schema.sql.
 4. Execute database/sample_data.sql.
 5. Open database/create_user.sql.
-6. Replace YOUR_PASSWORD with your local database password before execution. Do not save the actual password in the shared SQL file.
+6. Replace `your_local_password` with your local database password before execution. Do not save the actual password in the shared SQL file.
 7. Execute the user creation script.
 
 Run these scripts once on a fresh local database.
@@ -146,37 +146,47 @@ Health check: `GET http://127.0.0.1:5002/health`.
 
 See the [Doctor Service guide](services/doctor/README.md) for endpoint details, error responses, booking behavior, and Postman instructions.
 
-## 9. API Testing
+## 9. Billing, Patient and Notification Service Setup
 
-Import the following collection into Postman:
+For each of `services/billing`, `services/patient` and `services/notification`, run these commands inside the service folder (Windows PowerShell):
 
-`postman/medibook-6.postman_collection.json`
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+python app.py
+```
 
-Initial Appointment Service tests:
+Set `DB_PASSWORD` in each `.env` file before starting. Copy the example only if `.env` does not already exist.
 
-| Method | Endpoint | Expected Status |
-|---|---|---|
-| GET | /health | 200 |
-| GET | /test | 404 |
-| POST | /health | 405 |
+## 10. Web Application Setup
 
-Other service requests will be added during Phase 1 development.
+Requirements: JDK 11 or newer, Maven and Apache Tomcat 10.x.
 
-### Doctor & Schedule Service
+1. Build the WAR file from the repository root: `mvn -f webapp/medibook-webapp/pom.xml clean package`
+2. Copy `webapp/medibook-webapp/target/medibook-webapp.war` into Tomcat's `webapps` folder.
+3. Start Tomcat and open `http://localhost:8080/medibook-webapp/`.
 
-Import the standalone [Doctor Postman collection](services/doctor/doctor.postman_collection.json), start the service, then run all three folders in order with one iteration:
+From NetBeans, open `webapp/medibook-webapp` and run it on Tomcat. Service URLs and the team number are in `webapp/medibook-webapp/src/main/resources/config.properties`.
 
-| Folder | Coverage |
-|---|---|
-| Read and error cases | Health, doctors, specialty and date filters, missing records, invalid input and methods |
-| Reserve and release - run to completion | Successful booking, duplicate booking, release and invalid release |
-| Concurrent reservation | Two booking attempts for one slot; one succeeds and one returns a conflict |
+The Patient, Billing and Doctor services must be running to register, sign in, and browse doctors and slots.
 
-The collection contains 23 saved requests, including scripts that send additional requests for the concurrency check. A complete run executes 27 HTTP requests and 71 assertions. Booking checks temporarily change an available slot and release it afterward. Run on a local development database and let the collection finish; if interrupted, release the selected test slot manually.
+## 11. Testing
 
-The shared team collection remains unchanged. Merge the Doctor requests into its latest version when coordinated with the integration owner.
+Start MySQL and all five services, then import `postman/medibook-6.postman_collection.json` into Postman and run the whole collection in order. It can also be run from the command line:
 
-## 10. Development Rules
+```
+npx newman run postman/medibook-6.postman_collection.json
+```
+
+The run registers test patients (no insurance, `BASIC`, `GOLD`; password `secret123`) and one new patient on every run. It reserves test slots and releases them again, so use a local development database and let the run finish.
+
+The browser checklist and the "service is down" checks are in [Phase 1 testing](postman/PHASE1_TESTING.md).
+
+The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoints and the safe reservation.
+
+## 12. Development Rules
 
 - Each member works on a separate Git branch.
 - Each service accesses only its own database tables.
@@ -187,6 +197,6 @@ The shared team collection remains unchanged. Merge the Doctor requests into its
 - Test changes before creating a pull request.
 - Every team member must commit their own work.
 
-## 11. Project Status
+## 13. Project Status
 
-Phase 1 – Foundations – In Progress.
+Phase 1 – Foundations – implemented. Phase 2 (booking) is next.

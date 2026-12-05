@@ -26,19 +26,13 @@ public class SessionFilter implements Filter {
         HttpServletResponse res = (HttpServletResponse) response;
 
         String contextPath = req.getContextPath();
-        String uri = req.getRequestURI();
-        String path = uri.startsWith(contextPath) ? uri.substring(contextPath.length()) : uri;
+        String path = req.getServletPath() + (req.getPathInfo() == null ? "" : req.getPathInfo());
 
-        boolean isPublicPath = path.equals("/")
-                || path.equals("/login")
-                || path.equals("/LoginServlet")
+        // Only login and register are open to visitors without a session.
+        boolean isPublicPath = path.equals("/login")
                 || path.equals("/login.jsp")
                 || path.equals("/register")
-                || path.equals("/RegisterServlet")
-                || path.equals("/register.jsp")
-                || path.startsWith("/css/")
-                || path.startsWith("/js/")
-                || path.startsWith("/images/");
+                || path.equals("/register.jsp");
 
         if (isPublicPath) {
             chain.doFilter(request, response);
@@ -53,6 +47,8 @@ public class SessionFilter implements Filter {
             return;
         }
 
+        // Stop the browser from showing protected pages again after logout.
+        res.setHeader("Cache-Control", "no-store");
         chain.doFilter(request, response);
     }
 
