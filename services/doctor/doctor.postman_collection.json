@@ -1,0 +1,720 @@
+{
+  "info": {
+    "name": "MediBook-6 Doctor & Schedule Service",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Standalone Doctor Service Postman tests. Run folders in order on a local development database. Booking and concurrency tests temporarily reserve an available slot then release it. Complete the run; if interrupted, release slotId or concurrentSlotId manually. No Python test runner is required. Do not overwrite the shared team collection without approval."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5002"
+    },
+    {
+      "key": "doctorId",
+      "value": "1"
+    },
+    {
+      "key": "missingId",
+      "value": "2147483647"
+    },
+    {
+      "key": "slotId",
+      "value": ""
+    },
+    {
+      "key": "concurrentSlotId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Read and error cases",
+      "item": [
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Doctor is UP\", function () { pm.expect(data).to.deep.eql({service: \"doctor\", status: \"UP\"}); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          },
+          "response": []
+        },
+        {
+          "name": "List doctors",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Doctors array\", function () { pm.expect(data).to.be.an(\"array\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors"
+          },
+          "response": []
+        },
+        {
+          "name": "Filter ENT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"ENT only\", function () { pm.expect(data).to.be.an(\"array\"); data.forEach(d => pm.expect(d.specialty).to.eql(\"ENT\")); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors?specialty=ENT"
+          },
+          "response": []
+        },
+        {
+          "name": "Get doctor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Doctor fields and numeric fee\", function () { pm.expect(data.doctor_id).to.eql(Number(pm.collectionVariables.get(\"doctorId\"))); pm.expect(data).to.have.all.keys(\"doctor_id\", \"name\", \"specialty\", \"consultation_fee\", \"room\"); pm.expect(data.consultation_fee).to.be.a(\"number\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Doctor missing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Error code\", function () { pm.expect(data.error.code).to.eql(\"NOT_FOUND\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors/{{missingId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Available slots",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Available and sorted\", function () { pm.expect(data).to.be.an(\"array\"); data.forEach(s => { pm.expect(s.status).to.eql(\"AVAILABLE\"); pm.expect(s.start_time).to.match(/^\\d{2}:\\d{2}$/); }); const times = data.map(s => s.slot_date + \"T\" + s.start_time); pm.expect(times).to.deep.eql([...times].sort()); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/slots"
+          },
+          "response": []
+        },
+        {
+          "name": "Filter date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Date filter\", function () { pm.expect(data).to.be.an(\"array\"); data.forEach(s => { pm.expect(s.slot_date).to.eql(\"2026-12-27\"); pm.expect(s.status).to.eql(\"AVAILABLE\"); }); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/slots?date=2026-12-27"
+          },
+          "response": []
+        },
+        {
+          "name": "Doctor missing slots",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Error code\", function () { pm.expect(data.error.code).to.eql(\"NOT_FOUND\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors/{{missingId}}/slots"
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Error code\", function () { pm.expect(data.error.code).to.eql(\"VALIDATION_ERROR\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/slots?date=2026-02-30"
+          },
+          "response": []
+        },
+        {
+          "name": "Slot missing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Error code\", function () { pm.expect(data.error.code).to.eql(\"NOT_FOUND\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/slots/{{missingId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Reserve missing slot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Error code\", function () { pm.expect(data.error.code).to.eql(\"NOT_FOUND\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/slots/{{missingId}}/reserve"
+          },
+          "response": []
+        },
+        {
+          "name": "Release missing slot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Error code\", function () { pm.expect(data.error.code).to.eql(\"NOT_FOUND\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/slots/{{missingId}}/release"
+          },
+          "response": []
+        },
+        {
+          "name": "Unknown route",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Error code\", function () { pm.expect(data.error.code).to.eql(\"NOT_FOUND\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/unknown"
+          },
+          "response": []
+        },
+        {
+          "name": "Invalid method",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 405\", function () { pm.response.to.have.status(405); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Error code\", function () { pm.expect(data.error.code).to.eql(\"METHOD_NOT_ALLOWED\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reserve and release - run to completion",
+      "item": [
+        {
+          "name": "Select an available test slot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.collectionVariables.unset(\"slotId\");",
+                  "pm.test(\"A test slot is available\", function () { pm.expect(data).to.be.an(\"array\").that.is.not.empty; });",
+                  "if (Array.isArray(data) && data.length) { pm.collectionVariables.set(\"slotId\", String(data[0].slot_id)); } else { pm.execution.setNextRequest(null); }",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/slots"
+          },
+          "response": []
+        },
+        {
+          "name": "Get selected slot",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"slotId\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Slot status\", function () { pm.expect(data.status).to.eql(\"AVAILABLE\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/slots/{{slotId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Reserve available slot",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"slotId\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Slot status\", function () { pm.expect(data.status).to.eql(\"BOOKED\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/slots/{{slotId}}/reserve"
+          },
+          "response": []
+        },
+        {
+          "name": "Reserve again conflicts",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"slotId\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Error code\", function () { pm.expect(data.error.code).to.eql(\"SLOT_NOT_AVAILABLE\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/slots/{{slotId}}/reserve"
+          },
+          "response": []
+        },
+        {
+          "name": "Booked slot excluded",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"slotId\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Booked slot hidden\", function () { pm.expect(data.map(s => String(s.slot_id))).not.to.include(pm.collectionVariables.get(\"slotId\")); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/slots"
+          },
+          "response": []
+        },
+        {
+          "name": "Release booked slot",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"slotId\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Slot status\", function () { pm.expect(data.status).to.eql(\"AVAILABLE\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/slots/{{slotId}}/release"
+          },
+          "response": []
+        },
+        {
+          "name": "Release again conflicts",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"slotId\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Error code\", function () { pm.expect(data.error.code).to.eql(\"INVALID_STATUS\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/slots/{{slotId}}/release"
+          },
+          "response": []
+        },
+        {
+          "name": "Verify slot restored",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get(\"slotId\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Slot status\", function () { pm.expect(data.status).to.eql(\"AVAILABLE\"); });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/slots/{{slotId}}"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Concurrent reservation",
+      "item": [
+        {
+          "name": "Two reservations - one success - then restore slot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "    pm.test(\"Available slots request succeeded\", function () {",
+                  "        pm.response.to.have.status(200);",
+                  "        pm.response.to.be.json;",
+                  "    });",
+                  "    const slots = pm.response.json();",
+                  "    pm.test(\"An available slot exists for concurrency\", function () {",
+                  "        pm.expect(slots).to.be.an(\"array\").that.is.not.empty;",
+                  "    });",
+                  "    if (!Array.isArray(slots) || !slots.length) { return; }",
+                  "    const slotId = slots[0].slot_id;",
+                  "    pm.collectionVariables.set(\"concurrentSlotId\", String(slotId));",
+                  "    const slotUrl = pm.variables.replaceIn(\"{{baseUrl}}\") + \"/api/slots/\" + slotId;",
+                  "    const results = [];",
+                  "    function completed(error, response) {",
+                  "        results.push(error ? 0 : response.code);",
+                  "        if (results.length !== 2) { return; }",
+                  "        pm.test(\"One reservation succeeds and one conflicts\", function () {",
+                  "            pm.expect(results.slice().sort()).to.deep.eql([200, 409]);",
+                  "        });",
+                  "        // Both reservation callbacks finished; restore the original AVAILABLE state.",
+                  "        pm.sendRequest({url: slotUrl + \"/release\", method: \"PUT\"}, function (releaseError, released) {",
+                  "            pm.test(\"Concurrent test slot released\", function () {",
+                  "                pm.expect(releaseError).to.not.exist;",
+                  "                pm.expect(released.code).to.eql(200);",
+                  "                pm.expect(released.json().status).to.eql(\"AVAILABLE\");",
+                  "            });",
+                  "            pm.sendRequest({url: slotUrl, method: \"GET\"}, function (readError, current) {",
+                  "                pm.test(\"Concurrent test slot is AVAILABLE again\", function () {",
+                  "                    pm.expect(readError).to.not.exist;",
+                  "                    pm.expect(current.code).to.eql(200);",
+                  "                    pm.expect(current.json().status).to.eql(\"AVAILABLE\");",
+                  "                });",
+                  "            });",
+                  "        });",
+                  "    }",
+                  "    // Start both requests without waiting for the first response.",
+                  "    pm.sendRequest({url: slotUrl + \"/reserve\", method: \"PUT\"}, completed);",
+                  "    pm.sendRequest({url: slotUrl + \"/reserve\", method: \"PUT\"}, completed);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/slots"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

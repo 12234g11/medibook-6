@@ -78,7 +78,15 @@ public class BookServlet extends HttpServlet {
             reason = "General consultation";
         }
 
-        String apptBase = ConfigUtil.get("appointment.service.url", "http://localhost:5001").replaceAll("/+$", "");
+        String billingRaw = ConfigUtil.get("billing.service.url");
+        String billingBase = ((billingRaw == null || billingRaw.isBlank())
+        ? "http://localhost:5003"
+        : billingRaw.trim()).replaceAll("/+$", "");
+
+        String apptRaw = ConfigUtil.get("appointment.service.url");
+        String apptBase = ((apptRaw == null || apptRaw.isBlank())
+        ? "http://localhost:5001"
+        : apptRaw.trim()).replaceAll("/+$", "");
         String bookUrl = apptBase + "/api/appointments/book";
 
         JsonObject payload = new JsonObject();

@@ -18,14 +18,16 @@ MediBook-6 is a clinic appointment and billing system built using Service-Orient
 
 ## 3. Team Members
 
+
 | Member | Name | Student ID | Responsibility |
 |---|---|---|---|
 | 1 | Yasser Khaled Fath Elbab | 20231203 | Database, Project Setup & Appointment Service |
-| 2 | Name | ID | Doctor & Schedule Service |
-| 3 | Name | ID | Patient Service |
-| 4 | Name | ID | Billing Service |
-| 5 | Name | ID | Notification Service, Testing & Integration |
+| 2 | Ahmed Sheref Sayed | 20230542 | Doctor & Schedule Service |
+| 3 | Mohamed Sherif Mohamed Ibrahim | 20230340 | Patient Service |
+| 4 | Mohamed Abdallah Galal Hefnawy | 20231144 | Billing Service |
+| 5 | Omar Betawy | 20230263 | Notification Service, Testing & Integration |
 | 6 | Mohamed Sheref Abdelazeem | 20231142 | JSP Frontend |
+
 
 ## 4. Technology Stack
 
@@ -59,7 +61,7 @@ The project uses mysql-connector-python and parameterized SQL.
 3. Execute database/schema.sql.
 4. Execute database/sample_data.sql.
 5. Open database/create_user.sql.
-6. Replace YOUR_PASSWORD with your local database password before execution. Do not save the actual password in the shared SQL file.
+6. Replace `your_local_password` with your local database password before execution. Do not save the actual password in the shared SQL file.
 7. Execute the user creation script.
 
 Run these scripts once on a fresh local database.
@@ -105,23 +107,86 @@ Expected response:
 
 `{"service": "appointment", "status": "UP"}`
 
-## 8. API Testing
+## 8. Doctor & Schedule Service Setup
 
-Import the following collection into Postman:
+| Detail | Value |
+|---|---|
+| Developer | Ahmed Sheref Sayed |
+| Student ID | 20230542 |
+| Team role | Member 2 |
+| Directory | `services/doctor/` |
+| Base URL | `http://127.0.0.1:5002` |
+| Owned tables | `doctors`, `slots` |
 
-`postman/medibook-6.postman_collection.json`
+The service lists doctors, filters by specialty, returns available schedules, and reserves or releases slots using atomic conditional updates.
 
-Initial Appointment Service tests:
+### Install and configure
 
-| Method | Endpoint | Expected Status |
-|---|---|---|
-| GET | /health | 200 |
-| GET | /test | 404 |
-| POST | /health | 405 |
+Run these commands from the repository root on a new local setup:
 
-Other service requests will be added during Phase 1 development.
+```powershell
+python -m venv services/doctor/.venv
+services/doctor/.venv/Scripts/python.exe -m pip install -r services/doctor/requirements.txt
+Copy-Item services/doctor/.env.example services/doctor/.env
+```
 
-## 9. Development Rules
+Copy the example only if a local `.env` does not already exist. Set `DB_PASSWORD` locally to the password for `clinic_user`. Never commit this file. MySQL must be running, with the database and sample data prepared as described in section 6.
+
+### Start the service
+
+```powershell
+services/doctor/.venv/Scripts/python.exe services/doctor/app.py
+```
+
+Health check: `GET http://127.0.0.1:5002/health`.
+
+```json
+{"service": "doctor", "status": "UP"}
+```
+
+See the [Doctor Service guide](services/doctor/README.md) for endpoint details, error responses, booking behavior, and Postman instructions.
+
+## 9. Billing, Patient and Notification Service Setup
+
+For each of `services/billing`, `services/patient` and `services/notification`, run these commands inside the service folder (Windows PowerShell):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+python app.py
+```
+
+Set `DB_PASSWORD` in each `.env` file before starting. Copy the example only if `.env` does not already exist.
+
+## 10. Web Application Setup
+
+Requirements: JDK 11 or newer, Maven and Apache Tomcat 10.x.
+
+1. Build the WAR file from the repository root: `mvn -f webapp/medibook-webapp/pom.xml clean package`
+2. Copy `webapp/medibook-webapp/target/medibook-webapp.war` into Tomcat's `webapps` folder.
+3. Start Tomcat and open `http://localhost:8080/medibook-webapp/`.
+
+From NetBeans, open `webapp/medibook-webapp` and run it on Tomcat. Service URLs and the team number are in `webapp/medibook-webapp/src/main/resources/config.properties`.
+
+The Patient, Billing and Doctor services must be running to register, sign in, and browse doctors and slots.
+
+## 11. Testing
+
+Start MySQL and all five services, then import `postman/medibook-6.postman_collection.json` into Postman and run the whole collection in order. It can also be run from the command line:
+
+```
+npx newman run postman/medibook-6.postman_collection.json
+```
+
+The run registers test patients (no insurance, `BASIC`, `GOLD`; password `secret123`) and one new patient on every run. It reserves test slots and releases them again, so use a local development database and let the run finish.
+
+The browser checklist and the "service is down" checks are in [Phase 1 testing](postman/PHASE1_TESTING.md).
+
+The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoints and the safe reservation.
+
+## 12. Development Rules
 
 - Each member works on a separate Git branch.
 - Each service accesses only its own database tables.
@@ -132,6 +197,6 @@ Other service requests will be added during Phase 1 development.
 - Test changes before creating a pull request.
 - Every team member must commit their own work.
 
-## 10. Project Status
+## 13. Project Status
 
-Phase 1 – Foundations – In Progress.
+Phase 1 – Foundations – implemented. Phase 2 (booking) is next.

@@ -85,7 +85,15 @@ public class QuoteServlet extends HttpServlet {
             return;
         }
 
-        String billingBase = ConfigUtil.get("billing.service.url", "http://localhost:5003").replaceAll("/+$", "");
+        String billingRaw = ConfigUtil.get("billing.service.url");
+        String billingBase = ((billingRaw == null || billingRaw.isBlank())
+        ? "http://localhost:5003"
+        : billingRaw.trim()).replaceAll("/+$", "");
+
+        String apptRaw = ConfigUtil.get("appointment.service.url");
+        String apptBase = ((apptRaw == null || apptRaw.isBlank())
+        ? "http://localhost:5001"
+        : apptRaw.trim()).replaceAll("/+$", "");
         String quoteUrl = billingBase + "/api/billing/quote";
 
         JsonObject bodyJson = new JsonObject();
