@@ -17,15 +17,19 @@
         .date-group { background: #fff; padding: 18px 22px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 16px; }
         .date-title { font-size: 16px; font-weight: bold; color: #1e40af; margin: 0 0 12px 0; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb; }
         .slots-wrap { display: flex; flex-wrap: wrap; gap: 10px; }
-        .slot-badge { padding: 9px 14px; border-radius: 8px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-weight: bold; font-size: 14px; }
+        .slot-form { margin: 0; }
+        .slot-btn { padding: 9px 14px; border-radius: 8px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-weight: bold; font-size: 14px; cursor: pointer; transition: background 0.15s; }
+        .slot-btn:hover { background: #2563eb; color: #ffffff; border-color: #2563eb; }
         .empty { background: #fff; padding: 24px; border-radius: 10px; text-align: center; color: #6b7280; }
     </style>
 </head>
 <body>
 <div class="container">
     <%
+        String ctx = request.getContextPath();
         String doctorId = (String) request.getAttribute("doctorId");
         String doctorName = (String) request.getAttribute("doctorName");
+        String room = request.getAttribute("room") != null ? request.getAttribute("room").toString() : "";
         String heading = (doctorName != null && !doctorName.isEmpty())
                 ? "Available Slots - " + doctorName
                 : "Available Slots (Doctor #" + (doctorId != null ? doctorId : "") + ")";
@@ -33,7 +37,7 @@
 
     <div class="topbar">
         <h2><%= heading %></h2>
-        <a href="index" class="btn">Back to Doctors</a>
+        <a href="<%= ctx %>/index" class="btn">Back to Doctors</a>
     </div>
 
     <%
@@ -62,9 +66,33 @@
                     if (daySlots != null) {
                         for (Object slotObj : daySlots) {
                             Map slot = (Map) slotObj;
-                            Object timeLabel = slot != null ? slot.get("timeLabel") : "";
+                            Object timeLabelObj = slot != null ? slot.get("timeLabel") : "";
+                            String timeLabel = timeLabelObj != null ? timeLabelObj.toString() : "";
+
+                            Object slotIdObj = null;
+                            if (slot != null) {
+                                slotIdObj = slot.get("slot_id") != null ? slot.get("slot_id") : slot.get("id");
+                                if (slotIdObj == null) {
+                                    slotIdObj = slot.get("slotId");
+                                }
+                            }
+                            String slotId = slotIdObj != null ? slotIdObj.toString() : "";
+
+                            Object startTimeObj = (slot != null && slot.get("start_time") != null) ? slot.get("start_time") : timeLabel;
+                            String startTime = startTimeObj != null ? startTimeObj.toString() : "";
+
+                            Object slotRoomObj = (slot != null && slot.get("room") != null) ? slot.get("room") : room;
+                            String slotRoom = slotRoomObj != null ? slotRoomObj.toString() : "";
                 %>
-                    <div class="slot-badge"><%= timeLabel != null ? timeLabel.toString() : "" %></div>
+                    <form action="<%= ctx %>/book" method="get" class="slot-form">
+                        <input type="hidden" name="doctor_id" value="<%= doctorId != null ? doctorId : "" %>">
+                        <input type="hidden" name="doctor_name" value="<%= doctorName != null ? doctorName : "" %>">
+                        <input type="hidden" name="room" value="<%= slotRoom %>">
+                        <input type="hidden" name="slot_id" value="<%= slotId %>">
+                        <input type="hidden" name="slot_date" value="<%= slotDate %>">
+                        <input type="hidden" name="start_time" value="<%= startTime %>">
+                        <button type="submit" class="slot-btn"><%= timeLabel %> — Book</button>
+                    </form>
                 <%
                         }
                     }

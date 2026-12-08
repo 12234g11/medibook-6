@@ -174,8 +174,11 @@ public class SlotServlet extends HttpServlet {
         String timeLabel = startTime.isEmpty() ? "Available Slot"
                 : (endTime.isEmpty() ? startTime : startTime + " - " + endTime);
 
+        String cleanStartTime = startTime.isEmpty() ? "" : startTime;
         map.put("id", slotId);
+        map.put("slot_id", slotId);
         map.put("date", date);
+        map.put("start_time", cleanStartTime);
         map.put("timeLabel", timeLabel);
         return map;
     }
