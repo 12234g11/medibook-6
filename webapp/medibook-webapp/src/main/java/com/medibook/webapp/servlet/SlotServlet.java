@@ -42,12 +42,18 @@ public class SlotServlet extends HttpServlet {
             JsonArray slots = ApiClient.getArray(url + "/slots");
 
             // The service returns slots sorted by date and time; LinkedHashMap keeps that order.
-            Map<String, List<String>> slotsByDate = new LinkedHashMap<>();
+            Map<String, List<Map<String, String>>> slotsByDate = new LinkedHashMap<>();
             for (JsonElement element : slots) {
                 JsonObject slot = element.getAsJsonObject();
-                slotsByDate.computeIfAbsent(View.text(slot, "slot_date"), date -> new ArrayList<>())
-                        .add(View.text(slot, "start_time"));
+                Map<String, String> slotDetails = new LinkedHashMap<>();
+                slotDetails.put("id", View.text(slot, "slot_id"));
+                slotDetails.put("time", View.text(slot, "start_time"));
+
+                slotsByDate.computeIfAbsent(View.text(slot, "slot_date"),
+                        date -> new ArrayList<>()).add(slotDetails);
             }
+
+            request.setAttribute("doctorId", doctorId);
 
             request.setAttribute("doctorName", View.text(doctor, "name"));
             request.setAttribute("doctorSpecialty", View.text(doctor, "specialty"));
