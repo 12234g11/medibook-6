@@ -1,8 +1,10 @@
 import os
-import os
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+# Load local environment variables
+load_dotenv(Path(__file__).with_name(".env"))
+
 # Team Configuration
 TEAM_NUMBER = 6
 CLINIC_NAME = f"MediBook-{TEAM_NUMBER}"
