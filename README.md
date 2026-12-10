@@ -200,3 +200,59 @@ The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoi
 ## 13. Project Status
 
 Phase 1 – Foundations – implemented. Phase 2 (booking) is next.
+
+
+## Phase 2 - Appointment Creation
+
+### Implemented Endpoint
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | /api/appointments/book | Book a clinic appointment |
+
+### Implementation
+
+- Booking request validation.
+- Patient existence verification.
+- Doctor and slot verification.
+- Atomic slot reservation through Doctor Service.
+- Appointment persistence in MySQL.
+- Invoice creation through Billing Service.
+- Booking compensation when invoice creation fails.
+- Confirmation through Notification Service.
+- Successful booking is preserved if notification fails.
+- Standard JSON error responses.
+
+### Files
+
+- `app.py`: API routing and error handling.
+- `booking.py`: Booking business logic and orchestration.
+- `db.py`: Reusable database connection.
+- `config.py`: Database and service configuration.
+
+### Required Services
+
+| Service | Port |
+| --- | --- |
+| Appointment | 5001 |
+| Doctor | 5002 |
+| Billing | 5003 |
+| Patient | 5004 |
+| Notification | 5005 |
+| MySQL | 3306 |
+
+### Testing Status
+
+- [x] Database connection
+- [x] Patient verification
+- [x] Doctor and slot verification
+- [x] Appointment persistence
+- [x] Compensation on billing failure
+- [x] Slot release verification
+- [ ] Full successful booking integration
+- [ ] Notification failure integration
+- [ ] Duplicate booking integration
+- [ ] Appointment GET routes integration
+
+Phase 2 booking implementation is ready for team integration.
+Full integration testing is pending the remaining services.
