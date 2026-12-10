@@ -26,7 +26,22 @@
         .date-group { background: #fff; padding: 18px 22px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 16px; }
         .date-title { font-size: 16px; font-weight: bold; color: #1e40af; margin: 0 0 12px 0; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb; }
         .slots-wrap { display: flex; flex-wrap: wrap; gap: 10px; }
-        .slot-badge { padding: 9px 14px; border-radius: 8px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-weight: bold; font-size: 14px; }
+        .slot-badge {
+            display: inline-block;
+            padding: 10px 16px;
+            border-radius: 8px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1d4ed8;
+            font-weight: bold;
+            font-size: 14px;
+            text-decoration: none;
+            transition: 0.2s;
+        }
+        .slot-badge:hover {
+            background: #2563eb;
+            color: white;
+        }
         .empty { background: #fff; padding: 24px; border-radius: 10px; text-align: center; color: #6b7280; }
     </style>
 </head>
@@ -45,7 +60,8 @@
     </div>
 
     <%
-        Map<String, List<String>> slotsByDate = (Map<String, List<String>>) request.getAttribute("slotsByDate");
+        Map<String, List<Map<String, String>>> slotsByDate =
+            (Map<String, List<Map<String, String>>>) request.getAttribute("slotsByDate");
 
         if (slotsByDate.isEmpty()) {
     %>
@@ -57,9 +73,20 @@
         <div class="date-group">
             <div class="date-title"><%= View.escape(day.getKey()) %></div>
             <div class="slots-wrap">
-                <% for (String time : day.getValue()) { %>
-                    <div class="slot-badge"><%= View.escape(time) %></div>
-                <% } %>
+                <%
+                    for (Map<String, String> slot : day.getValue()) {
+                %>
+                <a class="slot-badge"
+                    href="<%= request.getContextPath() %>/quote?doctor_id=<%= View.escape(request.getAttribute("doctorId")) %>&slot_id=<%= View.escape(slot.get("id")) %>">
+
+                    <%= View.escape(slot.get("time")) %>
+
+                    - Select
+
+                </a>
+                <%
+                    }
+                %>
             </div>
         </div>
     <%
