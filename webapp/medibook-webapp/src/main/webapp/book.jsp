@@ -1,101 +1,281 @@
-<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%
-    String ctx = request.getContextPath();
-    String errorMessage = (String) request.getAttribute("errorMessage");
-    Boolean quoteReady = (Boolean) request.getAttribute("quoteReady");
-    if (quoteReady == null) {
-        quoteReady = Boolean.FALSE;
-    }
-    String patientId = (String) request.getAttribute("patientId");
-    String doctorId = (String) request.getAttribute("doctorId");
-    String slotId = (String) request.getAttribute("slotId");
-    String doctorName = (String) request.getAttribute("doctorName");
-    String room = (String) request.getAttribute("room");
-    String slotDate = (String) request.getAttribute("slotDate");
-    String startTime = (String) request.getAttribute("startTime");
-    String reason = (String) request.getAttribute("reason");
 
-    String consultationFee = (String) request.getAttribute("consultationFee");
-    String loyaltyDiscount = (String) request.getAttribute("loyaltyDiscount");
-    String insurancePlan = (String) request.getAttribute("insurancePlan");
-    String insuranceCovered = (String) request.getAttribute("insuranceCovered");
-    String bookingFee = (String) request.getAttribute("bookingFee");
-    String totalAmount = (String) request.getAttribute("totalAmount");
+<%@page contentType="text/html" pageEncoding="UTF-8"%>
+<%@page import="com.google.gson.JsonObject"%>
+<%@page import="com.medibook.webapp.util.ConfigUtil"%>
+<%@page import="com.medibook.webapp.util.View"%>
+
+<%
+    JsonObject doctor = (JsonObject) request.getAttribute("doctor");
+    JsonObject slot = (JsonObject) request.getAttribute("slot");
+    JsonObject quote = (JsonObject) request.getAttribute("quote");
+
+    if (doctor == null || slot == null || quote == null) {
+        response.sendRedirect(request.getContextPath() + "/index");
+        return;
+    }
+
+    String insurancePlan = View.text(quote, "insurance_plan");
+
+    if (insurancePlan.isEmpty()) {
+        insurancePlan = "No insurance";
+    }
 %>
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Booking Summary & Price Quote - MediBook</title>
+
+    <title><%= ConfigUtil.getClinicName() %> - Booking Summary</title>
+
     <style>
-        body { font-family: Arial, sans-serif; margin: 24px; background: #f5f7fa; color: #1f2937; }
-        .card { max-width: 640px; margin: 0 auto; background: #ffffff; border-radius: 10px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        h2 { margin-top: 0; }
-        .alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; }
-        .summary-box, .price-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px 16px; margin-bottom: 18px; }
-        .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #e5e7eb; }
-        .row:last-child { border-bottom: none; }
-        .total-row { font-weight: bold; font-size: 1.08em; padding-top: 10px; }
-        label { display: block; font-weight: bold; margin-bottom: 6px; }
-        input[type="text"] { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 14px; }
-        .actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-        .btn-primary { background: #2563eb; color: #fff; border: none; padding: 11px 18px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-        .btn-primary:hover { background: #1d4ed8; }
-        .btn-secondary { background: #e5e7eb; color: #111827; text-decoration: none; padding: 10px 16px; border-radius: 6px; }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f7fa;
+            margin: 0;
+            padding: 30px;
+            color: #1f2937;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+        }
+
+        h2, h3 {
+            margin-top: 0;
+        }
+
+        .details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 18px;
+        }
+
+        .label {
+            color: #6b7280;
+            font-size: 13px;
+            margin-bottom: 5px;
+        }
+
+        .value {
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .price-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 13px 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .total {
+            font-size: 21px;
+            font-weight: bold;
+            color: #047857;
+            border-bottom: none;
+            margin-top: 10px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 7px;
+            box-sizing: border-box;
+            resize: vertical;
+            font-family: Arial, sans-serif;
+        }
+
+        button, .back {
+            padding: 12px 20px;
+            border-radius: 7px;
+            border: none;
+            cursor: pointer;
+            font-size: 15px;
+            text-decoration: none;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .back {
+            background: #e5e7eb;
+            color: #374151;
+            display: inline-block;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        @media(max-width: 600px) {
+            .details {
+                grid-template-columns: 1fr;
+            }
+        }
+
     </style>
+
 </head>
+
 <body>
-<div class="card">
-    <h2>Booking Summary &amp; Price Breakdown</h2>
 
-    <% if (errorMessage != null && !errorMessage.isBlank()) { %>
-        <div class="alert-error"><%= errorMessage %></div>
-    <% } %>
+<div class="container">
 
-    <div class="summary-box">
-        <div class="row"><span>Doctor:</span><strong><%= doctorName != null && !doctorName.isBlank() ? doctorName : ("Doctor #" + doctorId) %></strong></div>
-        <% if (room != null && !room.isBlank()) { %>
-            <div class="row"><span>Room:</span><span><%= room %></span></div>
-        <% } %>
-        <% if (slotDate != null && !slotDate.isBlank()) { %>
-            <div class="row"><span>Date:</span><span><%= slotDate %></span></div>
-        <% } %>
-        <% if (startTime != null && !startTime.isBlank()) { %>
-            <div class="row"><span>Time:</span><span><%= startTime %></span></div>
-        <% } %>
+    <div class="card">
+
+        <h2>Booking Summary</h2>
+
+        <div class="details">
+
+            <div>
+                <div class="label">Doctor</div>
+                <div class="value">
+                    <%= View.escape(View.text(doctor, "name")) %>
+                </div>
+            </div>
+
+            <div>
+                <div class="label">Specialty</div>
+                <div class="value">
+                    <%= View.escape(View.text(doctor, "specialty")) %>
+                </div>
+            </div>
+
+            <div>
+                <div class="label">Room</div>
+                <div class="value">
+                    <%= View.escape(View.text(doctor, "room")) %>
+                </div>
+            </div>
+
+            <div>
+                <div class="label">Appointment Date</div>
+                <div class="value">
+                    <%= View.escape(View.text(slot, "slot_date")) %>
+                </div>
+            </div>
+
+            <div>
+                <div class="label">Appointment Time</div>
+                <div class="value">
+                    <%= View.escape(View.text(slot, "start_time")) %>
+                </div>
+            </div>
+
+            <div>
+                <div class="label">Insurance Plan</div>
+                <div class="value">
+                    <%= View.escape(insurancePlan) %>
+                </div>
+            </div>
+
+        </div>
+
     </div>
 
-    <% if (quoteReady) { %>
-        <div class="price-box">
-            <div class="row"><span>Consultation Fee:</span><span><%= consultationFee %></span></div>
-            <div class="row"><span>Loyalty Discount:</span><span>- <%= loyaltyDiscount %></span></div>
-            <div class="row"><span>Insurance Plan:</span><span><%= insurancePlan %></span></div>
-            <div class="row"><span>Insurance Covered:</span><span>- <%= insuranceCovered %></span></div>
-            <div class="row"><span>Booking Fee:</span><span><%= bookingFee %></span></div>
-            <div class="row total-row"><span>Total to Pay:</span><span><%= totalAmount %></span></div>
+
+    <div class="card">
+
+        <h3>Price Breakdown</h3>
+
+        <div class="price-row">
+            <span>Consultation Fee</span>
+            <strong><%= View.money(quote, "consultation_fee") %></strong>
         </div>
-    <% } %>
 
-    <form action="<%= ctx %>/confirm-booking" method="post">
-        <input type="hidden" name="patient_id" value="<%= patientId != null ? patientId : "" %>">
-        <input type="hidden" name="doctor_id" value="<%= doctorId != null ? doctorId : "" %>">
-        <input type="hidden" name="slot_id" value="<%= slotId != null ? slotId : "" %>">
-        <input type="hidden" name="doctor_name" value="<%= doctorName != null ? doctorName : "" %>">
-        <input type="hidden" name="room" value="<%= room != null ? room : "" %>">
-        <input type="hidden" name="slot_date" value="<%= slotDate != null ? slotDate : "" %>">
-        <input type="hidden" name="start_time" value="<%= startTime != null ? startTime : "" %>">
-
-        <label for="reason">Reason for Visit</label>
-        <input type="text" id="reason" name="reason"
-               value="<%= reason != null ? reason : "" %>"
-               placeholder="e.g., Annual checkup or follow-up" required>
-
-        <div class="actions">
-            <button type="submit" class="btn-primary">Confirm Booking</button>
-            <a href="<%= ctx %>/index" class="btn-secondary">Back to Doctors</a>
+        <div class="price-row">
+            <span>Loyalty Discount</span>
+            <strong>- <%= View.money(quote, "loyalty_discount") %></strong>
         </div>
-    </form>
+
+        <div class="price-row">
+            <span>Insurance Coverage</span>
+            <strong>- <%= View.money(quote, "insurance_covered") %></strong>
+        </div>
+
+        <div class="price-row">
+            <span>Booking Fee</span>
+            <strong><%= View.money(quote, "booking_fee") %></strong>
+        </div>
+
+        <div class="price-row total">
+            <span>Total Amount</span>
+            <span><%= View.money(quote, "total") %></span>
+        </div>
+
+    </div>
+
+
+    <div class="card">
+
+        <h3>Reason for Visit</h3>
+
+        <form method="post"
+              action="<%= request.getContextPath() %>/book">
+
+            <input type="hidden"
+                   name="doctor_id"
+                   value="<%= View.escape(request.getAttribute("doctorId")) %>">
+
+            <input type="hidden"
+                   name="slot_id"
+                   value="<%= View.escape(request.getAttribute("slotId")) %>">
+
+            <label for="reason">
+                Please describe the reason for your appointment:
+            </label>
+
+            <br><br>
+
+            <textarea
+                id="reason"
+                name="reason"
+                maxlength="255"
+                required
+                placeholder="Enter your reason for visiting the doctor..."></textarea>
+
+            <div class="actions">
+
+                <a class="back"
+                   href="<%= request.getContextPath() %>/slots?doctor_id=<%= View.escape(request.getAttribute("doctorId")) %>">
+                    Back
+                </a>
+
+                <button type="submit">
+                    Confirm Appointment
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
 </div>
+
 </body>
 </html>
