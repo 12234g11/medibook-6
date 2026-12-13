@@ -160,6 +160,22 @@ python app.py
 
 Set `DB_PASSWORD` in each `.env` file before starting. Copy the example only if `.env` does not already exist.
 
+### Billing Service – Phase 2 endpoints
+
+Billing Service runs on port `5003` and owns `insurance_plans` and `invoices`. Its Phase 2 API includes:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/billing/quote` | Calculate the price without saving an invoice |
+| POST | `/api/billing/invoices` | Calculate and save an invoice; returns HTTP 201 |
+| GET | `/api/billing/invoices/{appointment_id}` | Retrieve the saved invoice |
+
+The quote and invoice endpoints use the same `calculate_billing_breakdown()` helper. Billing retrieves doctor data from Doctor Service and patient data from Patient Service, then reads the insurance plan from its own table. It does not read another service's tables.
+
+For Team 6, the booking fee is 26 EGP, loyalty threshold is 3 completed visits, and loyalty discount is 10%. The invoice creation response exposes `total`, `insurance_covered`, and `booking_fee` as top-level JSON properties for Appointment Service.
+
+See `postman/BILLING_PHASE2_TESTING.md` for patient setup, expected Team 6 calculations, and the ordered Postman tests.
+
 ## 10. Web Application Setup
 
 Requirements: JDK 11 or newer, Maven and Apache Tomcat 10.x.
@@ -199,7 +215,9 @@ The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoi
 
 ## 13. Project Status
 
-Phase 1 – Foundations – implemented. Phase 2 (booking) is next.
+- Phase 1 – Foundations: implemented in the current project snapshot.
+- Phase 2 – Billing: quote, invoice creation, and invoice retrieval endpoints are implemented; run `postman/BILLING_PHASE2_TESTING.md` for the Billing verification steps.
+- Phase 2 – Full integration: still requires live testing with MySQL and all services. In the current snapshot, Notification Service contains its health endpoint only; `POST /api/notifications/send` must be completed by its owner before the successful-notification booking test can pass.
 
 
 ## Phase 2 - Appointment Creation
