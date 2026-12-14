@@ -20,6 +20,4 @@ automatically after an ambiguous timeout.
 Billing implementation is intentionally excluded from this work at the user's
 request. Successful integrated delivery awaits its invoice endpoints.
 
-Verification boundary: MySQL integration was deferred at the user's request.
-Contract checks use controlled database/service responses; successful
-end-to-end booking requires the pending Billing invoice APIs and a MySQL run.
+An integrated booking produced two MySQL log rows and printed EMAIL and SMS to the Notification console. With Notification stopped, booking remained confirmed and reported notification failure.

@@ -15,6 +15,4 @@ Browser/HTTP review checklist after deploying both branches:
 Quote does not save invoices or reserve slots. Full booking depends on the
 Appointment, Frontend, Notification and Billing invoice implementations.
 
-Verification boundary: MySQL integration was deferred at the user's request.
-Contract checks use controlled database/service responses; successful
-end-to-end booking requires the pending Billing invoice APIs and a MySQL run.
+Registration, login and patient appointment history were verified against the integrated stack with MySQL.

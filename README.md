@@ -174,7 +174,7 @@ The quote and invoice endpoints use the same `calculate_billing_breakdown()` hel
 
 For Team 6, the booking fee is 26 EGP, loyalty threshold is 3 completed visits, and loyalty discount is 10%. The invoice creation response exposes `total`, `insurance_covered`, and `booking_fee` as top-level JSON properties for Appointment Service.
 
-See `postman/BILLING_PHASE2_TESTING.md` for patient setup, expected Team 6 calculations, and the ordered Postman tests.
+Import the [shared Postman collection](postman/medibook-6.postman_collection.json) and use the `Phase 2 - Quotes and Invoices` folder for patient setup, expected Team 6 calculations, and ordered Billing tests.
 
 ## 10. Web Application Setup
 
@@ -216,8 +216,8 @@ The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoi
 ## 13. Project Status
 
 - Phase 1 – Foundations: implemented in the current project snapshot.
-- Phase 2 – Billing: quote, invoice creation, and invoice retrieval endpoints are implemented; run `postman/BILLING_PHASE2_TESTING.md` for the Billing verification steps.
-- Phase 2 – Full integration: still requires live testing with MySQL and all services. In the current snapshot, Notification Service contains its health endpoint only; `POST /api/notifications/send` must be completed by its owner before the successful-notification booking test can pass.
+- Phase 2: Billing quotes and invoices, Appointment booking and lookups, Notification confirmation and history, and the JSP quote-to-confirmation flow are integrated.
+- Phase 3 tasks (cancellation, completion, and the doctor dashboard) are not part of this milestone.
 
 
 ## Phase 2 - Appointment Creation
@@ -267,10 +267,11 @@ The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoi
 - [x] Appointment persistence
 - [x] Compensation on billing failure
 - [x] Slot release verification
-- [ ] Full successful booking integration
-- [ ] Notification failure integration
-- [ ] Duplicate booking integration
-- [ ] Appointment GET routes integration
+- [x] Full successful booking integration with MySQL and Tomcat
+- [x] Notification failure integration
+- [x] Duplicate booking integration
+- [x] Appointment GET routes integration
 
-Phase 2 booking implementation is ready for team integration.
-Full integration testing is pending the remaining services.
+For a repeatable Phase 2 check, use a disposable MySQL database with the sample data and start all five services and Tomcat. Register a patient with GOLD insurance and zero completed visits. For Dr. Mona Khaled, the quote should show a consultation fee of 600 EGP, insurance coverage of 480 EGP, a booking fee of 26 EGP and a total of 146 EGP. Book a fresh available slot, confirm the same total on the confirmation page, and check the invoice, the two notification rows and the EMAIL/SMS output in the Notification console.
+
+In Postman, set `bookingPatientId`, `bookingDoctorId` and `bookingSlotId`, run `Book - Success`, then run `Phase 2 - Booking and confirmation lookup`. Run the explicit resend only on a disposable database, as it adds another two log rows.

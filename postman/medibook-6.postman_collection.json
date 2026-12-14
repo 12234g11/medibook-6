@@ -396,6 +396,7 @@
                       "    pm.expect(body.notification).to.eql(\"SENT\");",
                       "    pm.expect(body.invoice.total).to.be.a(\"number\");",
                       "    pm.expect(body.invoice.booking_fee).to.eql(26);",
+                      "    pm.collectionVariables.set('bookingAppointmentId', body.appointment_id);",
                       "});"
                     ]
                   }
@@ -508,6 +509,52 @@
               "response": []
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Phase 2 - Booking and confirmation lookup",
+      "description": "Run Book - Success first with a registered patient and a fresh slot. Run the explicit resend last, only on a disposable database.",
+      "item": [
+        {
+          "name": "Appointment detail",
+          "request": {"method": "GET", "url": "{{appointmentUrl}}/api/appointments/{{bookingAppointmentId}}"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Confirmed appointment', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('CONFIRMED'); });"]}}]
+        },
+        {
+          "name": "Appointment detail - missing",
+          "request": {"method": "GET", "url": "{{appointmentUrl}}/api/appointments/{{missingId}}"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Missing appointment', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"]}}]
+        },
+        {
+          "name": "Appointment history",
+          "request": {"method": "GET", "url": "{{appointmentUrl}}/api/appointments?patient_id={{bookingPatientId}}"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('History includes booking', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().some(row => row.appointment_id === Number(pm.collectionVariables.get('bookingAppointmentId')))).to.be.true; });"]}}]
+        },
+        {
+          "name": "Appointment history - missing filter",
+          "request": {"method": "GET", "url": "{{appointmentUrl}}/api/appointments"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Patient filter required', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"]}}]
+        },
+        {
+          "name": "Confirmation logs",
+          "request": {"method": "GET", "url": "{{notificationUrl}}/api/notifications?patient_id={{bookingPatientId}}"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('One email and one SMS for this booking', () => { pm.response.to.have.status(200); const channels = pm.response.json().filter(row => row.appointment_id === Number(pm.collectionVariables.get('bookingAppointmentId'))).map(row => row.channel); pm.expect(channels.sort()).to.eql(['EMAIL', 'SMS']); });"]}}]
+        },
+        {
+          "name": "Confirmation logs - missing filter",
+          "request": {"method": "GET", "url": "{{notificationUrl}}/api/notifications"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Patient filter required', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"]}}]
+        },
+        {
+          "name": "Send confirmation - invalid appointment ID",
+          "request": {"method": "POST", "url": "{{notificationUrl}}/api/notifications/send", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"appointment_id\":0,\"type\":\"CONFIRMED\"}"}},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Invalid ID rejected', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"]}}]
+        },
+        {
+          "name": "Send confirmation again - manual, disposable database only",
+          "request": {"method": "POST", "url": "{{notificationUrl}}/api/notifications/send", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"appointment_id\":{{bookingAppointmentId}},\"type\":\"CONFIRMED\"}"}},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Two more rows logged', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().logged).to.eql(2); });"]}}]
         }
       ]
     },
@@ -2968,6 +3015,10 @@
     {
       "key": "bookingOtherDoctorId",
       "value": "2"
+    },
+    {
+      "key": "bookingAppointmentId",
+      "value": ""
     },
     {
       "key": "billingNoInsurancePatientId",
