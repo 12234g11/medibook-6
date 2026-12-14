@@ -1,5 +1,8 @@
 
+import mysql.connector
+
 from flask import Flask, jsonify, request
+from db import get_db_connection
 from werkzeug.exceptions import HTTPException
 
 from config import SERVICE_NAME, PORT
@@ -39,6 +42,58 @@ def book():
     result = book_appointment(data)
 
     return jsonify(result), 201
+
+
+# Phase 2: appointment lookup and patient history.
+def appointment_json(row):
+    return {
+        key: value.isoformat() if hasattr(value, "isoformat") else value
+        for key, value in row.items()
+    }
+
+
+def positive_id(value):
+    return isinstance(value, str) and value.isascii() and value.isdigit() and 0 < int(value) <= 2147483647
+
+
+@app.get("/api/appointments/<appointment_id>")
+def get_appointment(appointment_id):
+    if not positive_id(appointment_id):
+        return error_response("VALIDATION_ERROR", "appointment_id must be a positive integer", 400)
+    with get_db_connection() as connection:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                "SELECT appointment_id, patient_id, doctor_id, slot_id, reason, status, "
+                "created_at, updated_at FROM appointments WHERE appointment_id = %s",
+                (int(appointment_id),)
+            )
+            row = cursor.fetchone()
+    if row is None:
+        return error_response("NOT_FOUND", "Appointment not found", 404)
+    return jsonify(appointment_json(row)), 200
+
+
+@app.get("/api/appointments")
+def list_appointments():
+    patient_id = request.args.get("patient_id")
+    if not positive_id(patient_id):
+        return error_response("VALIDATION_ERROR", "patient_id must be a positive integer", 400)
+    with get_db_connection() as connection:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                "SELECT appointment_id, patient_id, doctor_id, slot_id, reason, status, "
+                "created_at, updated_at FROM appointments WHERE patient_id = %s "
+                "ORDER BY created_at DESC, appointment_id DESC",
+                (int(patient_id),)
+            )
+            rows = cursor.fetchall()
+    return jsonify([appointment_json(row) for row in rows]), 200
+
+
+@app.errorhandler(mysql.connector.Error)
+def handle_database_error(error):
+    app.logger.exception("Appointment database error")
+    return error_response("SERVICE_UNAVAILABLE", "Appointment database is unavailable", 503)
 
 
 # Booking Error Handler
