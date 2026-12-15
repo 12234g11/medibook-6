@@ -40,7 +40,7 @@
         }
     %>
 
-    <form method="post" action="login">
+    <form method="post" action="<%= request.getContextPath() %>/login">
         <div class="field">
             <label for="email">Email</label>
             <input type="email" id="email" name="email" required
@@ -54,7 +54,7 @@
     </form>
 
     <div class="footer-link">
-        New patient? <a href="register">Create an account</a>
+        New patient? <a href="<%= request.getContextPath() %>/register">Create an account</a>
     </div>
 </div>
 </body>

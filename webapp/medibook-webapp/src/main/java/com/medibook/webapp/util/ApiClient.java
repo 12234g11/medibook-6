@@ -48,6 +48,19 @@ public final class ApiClient {
         return asObject(send(builder));
     }
 
+    public static JsonObject putObject(String url) throws ApiException {
+        HttpRequest.Builder builder = request(url)
+                .PUT(HttpRequest.BodyPublishers.noBody());
+        return asObject(send(builder));
+    }
+
+    public static JsonObject putJsonObject(String url, JsonObject payload) throws ApiException {
+        HttpRequest.Builder builder = request(url)
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .PUT(HttpRequest.BodyPublishers.ofString(GSON.toJson(payload), StandardCharsets.UTF_8));
+        return asObject(send(builder));
+    }
+
     private static HttpRequest.Builder request(String url) {
         return HttpRequest.newBuilder()
                 .uri(URI.create(url))
