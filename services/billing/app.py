@@ -403,6 +403,84 @@ def calculate_quote():
         if connection is not None:
             connection.close()
 
+# --------------------------------------------------
+# Cancel invoice
+# PUT /api/billing/invoices/{appointment_id}/cancel
+# --------------------------------------------------
+
+@app.route(
+    "/api/billing/invoices/<int:appointment_id>/cancel",
+    methods=["PUT"]
+)
+def cancel_invoice(appointment_id):
+
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            """
+            UPDATE invoices
+            SET status = 'CANCELLED'
+            WHERE appointment_id = %s
+            AND status = 'ISSUED'
+            """,
+            (appointment_id,)
+        )
+
+        if cursor.rowcount == 0:
+
+            cursor.execute(
+                """
+                SELECT status FROM invoices
+                WHERE appointment_id = %s
+                """,
+                (appointment_id,)
+            )
+
+            invoice = cursor.fetchone()
+
+            if invoice is None:
+                return error_response(
+                    "NOT_FOUND",
+                    "Invoice not found",
+                    404
+                )
+
+            return error_response(
+                "INVALID_STATUS",
+                "Invoice is already cancelled",
+                409
+            )
+
+        connection.commit()
+
+        return jsonify({
+            "appointment_id": appointment_id,
+            "status": "CANCELLED"
+        }), 200
+
+    except mysql.connector.Error:
+
+        app.logger.exception("Billing cancellation database error")
+        
+        return error_response(
+            "SERVICE_UNAVAILABLE",
+            "Billing database is unavailable",
+            503
+        )
+
+    finally:
+
+        if cursor is not None:
+            cursor.close()
+
+        if connection is not None:
+            connection.close()
+
 
 # --------------------------------------------------
 # HTTP error handlers

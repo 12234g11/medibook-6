@@ -2,8 +2,11 @@
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+import mysql.connector
+
 from config import SERVICE_NAME, PORT
 from booking import book_appointment, BookingError
+from db import get_db_connection
 
 
 app = Flask(__name__)
@@ -39,6 +42,64 @@ def book():
     result = book_appointment(data)
 
     return jsonify(result), 201
+
+
+# Get Appointment by ID
+@app.route("/api/appointments/<int:appointment_id>",
+           methods=["GET"])
+def get_appointment(appointment_id):
+
+    try:
+
+        with get_db_connection() as conn:
+
+            with conn.cursor(dictionary=True) as cursor:
+
+                cursor.execute(
+                    """
+                    SELECT appointment_id,
+                           patient_id,
+                           doctor_id,
+                           slot_id,
+                           reason,
+                           status,
+                           created_at,
+                           updated_at
+                    FROM appointments
+                    WHERE appointment_id = %s
+                    """,
+                    (appointment_id,)
+                )
+
+                appointment = cursor.fetchone()
+
+                if appointment is None:
+
+                    return error_response(
+                        "NOT_FOUND",
+                        "Appointment not found",
+                        404
+                    )
+
+                for field in ("created_at", "updated_at"):
+
+                    if appointment[field] is not None:
+
+                        appointment[field] = (
+                            appointment[field].isoformat()
+                        )
+
+                return jsonify(appointment), 200
+
+    except mysql.connector.Error:
+
+        app.logger.exception("Appointment database error")
+
+        return error_response(
+            "SERVICE_UNAVAILABLE",
+            "Appointment database is unavailable",
+            503
+        )
 
 
 # Booking Error Handler
