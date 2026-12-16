@@ -508,6 +508,66 @@
               "response": []
             }
           ]
+        },
+        {
+          "name": "Appointment retrieval - integration dependency",
+          "description": "These two tests cover the GET endpoint added locally to unblock Notification integration. Coordinate the Appointment code change with its owner. Appointment and MySQL must be running. Use an existing disposable appointment and an unused missing ID.",
+          "item": [
+            {
+              "name": "Appointment — Existing Appointment (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Appointment fields\", function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(String(body.appointment_id)).to.eql(String(pm.variables.get(\"phase3TestAppointmentId\")));",
+                      "    [\"patient_id\", \"doctor_id\", \"slot_id\"].forEach(function (key) { pm.expect(body[key]).to.be.a(\"number\").above(0); });",
+                      "    pm.expect(body.status).to.be.oneOf([\"CONFIRMED\", \"CANCELLED\", \"COMPLETED\"]);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{appointmentUrl}}/api/appointments/{{phase3TestAppointmentId}}",
+                "description": "Set phase3TestAppointmentId to the actual test appointment ID."
+              },
+              "response": []
+            },
+            {
+              "name": "Appointment — Not Found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Error code NOT_FOUND\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\");",
+                      "    pm.expect(pm.response.json().error.message).to.eql(\"Appointment not found\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{appointmentUrl}}/api/appointments/{{phase3MissingId}}",
+                "description": "Ensure phase3MissingId is unused in appointments."
+              },
+              "response": []
+            }
+          ]
         }
       ]
     },
@@ -601,6 +661,418 @@
             "url": "{{notificationUrl}}/health"
           },
           "response": []
+        },
+        {
+          "name": "Phase 3 - Notification validation (Person 2)",
+          "description": "Notification must be running. Invalid inputs do not require any other service or database record. For missing appointment, keep Appointment running and verify the ID is unused.",
+          "item": [
+            {
+              "name": "Notification — Invalid Type (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Error code VALIDATION_ERROR\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\");",
+                      "    pm.expect(pm.response.json().error.message).to.eql(\"Invalid notification type\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{notificationUrl}}/api/notifications/send",
+                "description": "Invalid type must be rejected before service calls.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"appointment_id\": {{phase3TestAppointmentId}},\n    \"type\": \"UNKNOWN\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Notification — Missing Appointment ID (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Error code VALIDATION_ERROR\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\");",
+                      "    pm.expect(pm.response.json().error.message).to.eql(\"Valid appointment_id is required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{notificationUrl}}/api/notifications/send",
+                "description": "Missing ID must be rejected.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"type\": \"CANCELLED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Notification — Invalid Appointment ID (400)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Error code VALIDATION_ERROR\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\");",
+                      "    pm.expect(pm.response.json().error.message).to.eql(\"Valid appointment_id is required\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{notificationUrl}}/api/notifications/send",
+                "description": "Negative appointment ID must be rejected.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"appointment_id\": -1,\n    \"type\": \"COMPLETED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Notification — Appointment Not Found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Error code NOT_FOUND\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\");",
+                      "    pm.expect(pm.response.json().error.message).to.eql(\"Appointment record not found\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{notificationUrl}}/api/notifications/send",
+                "description": "Appointment must be running with the GET endpoint; ensure phase3MissingId is unused.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"appointment_id\": {{phase3MissingId}},\n    \"type\": \"CANCELLED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Phase 3 - Manual Appointment stopped (503)",
+          "description": "Run manually with Appointment stopped and Notification running. Restart Appointment afterward.",
+          "item": [
+            {
+              "name": "Notification — Appointment Service Unavailable (503)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 503\", function () { pm.response.to.have.status(503); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Error code SERVICE_UNAVAILABLE\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"SERVICE_UNAVAILABLE\");",
+                      "    pm.expect(pm.response.json().error.message).to.eql(\"Appointment Service is unavailable\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{notificationUrl}}/api/notifications/send",
+                "description": "Stop Appointment only.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"appointment_id\": {{phase3TestAppointmentId}},\n    \"type\": \"CANCELLED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Phase 3 - Manual Billing stopped (Person 2)",
+          "description": "Run manually with Billing STOPPED and Appointment, Doctor, Patient, Notification and MySQL running. Set phase3TestAppointmentId to a disposable appointment with valid patient, doctor and matching slot (local example: appointment 1, patient 1, doctor 1, slot 1). If needed, create a CANCELLED test appointment via local admin SQL:\nINSERT INTO appointments (patient_id, doctor_id, slot_id, reason, status) VALUES (1,1,1,'Notification service testing','CANCELLED');\nUse actual generated appointment ID; verify IDs exist first. These requests test notification messages only, not actual appointment lifecycle transitions. Each successful send inserts two rows, so repeated sends create additional logs. Record the existing row count, run the three successful cases once, and verify six new rows (one EMAIL and one SMS for each type):\nSELECT appointment_id, channel, type, message FROM notification_log WHERE appointment_id = 1 ORDER BY notification_id;\nReplace 1 with your test ID. CONFIRMED should return 503 and create no additional rows. Inspect console output for simulated EMAIL/SMS. Clean up only disposable data after testing.",
+          "item": [
+            {
+              "name": "Notification — CANCELLED (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Two messages logged\", function () { pm.expect(pm.response.json()).to.eql({logged: 2}); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{notificationUrl}}/api/notifications/send",
+                "description": "Billing must be stopped; all other required services running. Verify two new notification_log rows with this type.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"appointment_id\": {{phase3TestAppointmentId}},\n    \"type\": \"CANCELLED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Notification — COMPLETED (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Two messages logged\", function () { pm.expect(pm.response.json()).to.eql({logged: 2}); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{notificationUrl}}/api/notifications/send",
+                "description": "Billing must be stopped; all other required services running. Verify two new notification_log rows with this type.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"appointment_id\": {{phase3TestAppointmentId}},\n    \"type\": \"COMPLETED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Notification — RESCHEDULED (201)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Two messages logged\", function () { pm.expect(pm.response.json()).to.eql({logged: 2}); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{notificationUrl}}/api/notifications/send",
+                "description": "Billing must be stopped; all other required services running. Verify two new notification_log rows with this type.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"appointment_id\": {{phase3TestAppointmentId}},\n    \"type\": \"RESCHEDULED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Notification — CONFIRMED with Billing Offline (503)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 503\", function () { pm.response.to.have.status(503); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Error code SERVICE_UNAVAILABLE\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"SERVICE_UNAVAILABLE\");",
+                      "    pm.expect(pm.response.json().error.message).to.eql(\"Billing Service is unavailable\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{notificationUrl}}/api/notifications/send",
+                "description": "Billing must be stopped while the other services are running. No notification rows should be added.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"appointment_id\": {{phase3TestAppointmentId}},\n    \"type\": \"CONFIRMED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Manual - CONFIRMED integration (pending team merge)",
+          "description": "Optional follow-up test, not yet verified live. All five services running, Billing GET invoice endpoint available and an issued invoice for a real CONFIRMED test appointment. Set phase3TestAppointmentId to that appointment ID. Verify two rows and invoice total in message. This does not imply invoice retrieval is part of Person 2 scope.",
+          "item": [
+            {
+              "name": "Notification — CONFIRMED (201) - Pending Integration",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Two messages logged\", function () { pm.expect(pm.response.json()).to.eql({logged: 2}); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{notificationUrl}}/api/notifications/send",
+                "description": "Run only after the missing Billing GET invoice endpoint is available and test invoice exists.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"appointment_id\": {{phase3TestAppointmentId}},\n    \"type\": \"CONFIRMED\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
         }
       ]
     },
@@ -804,6 +1276,91 @@
             "url": "{{billingUrl}}/health"
           },
           "response": []
+        },
+        {
+          "name": "Phase 3 - Invoice cancellation (Person 2)",
+          "description": "Manual local development tests only. Billing and MySQL must be running. Before the first request, create or select a disposable ISSUED invoice and set phase3TestInvoiceAppointmentId to its appointment_id. Example fixture (only if ID 9999 is unused):\nINSERT INTO invoices (appointment_id, patient_id, consultation_fee, loyalty_discount, insurance_covered, booking_fee, total, status) VALUES (9999, 1, 600.00, 0.00, 0.00, 26.00, 626.00, 'ISSUED');\nRun success before repeated cancellation; confirm phase3MissingId is unused. Verify in SQL: SELECT appointment_id, total, status FROM invoices WHERE appointment_id = 9999; expected CANCELLED and unchanged total 626.00 for the example. Recreate a fresh disposable fixture before rerunning the success test. Never use a real invoice. Clean up only your temporary fixture after testing.",
+          "item": [
+            {
+              "name": "Billing — Cancel Invoice (200)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Invoice cancelled\", function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(String(body.appointment_id)).to.eql(String(pm.variables.get(\"phase3TestInvoiceAppointmentId\")));",
+                      "    pm.expect(body.status).to.eql(\"CANCELLED\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{billingUrl}}/api/billing/invoices/{{phase3TestInvoiceAppointmentId}}/cancel",
+                "description": "Requires an existing ISSUED test invoice. Run once before the repeated cancellation test."
+              },
+              "response": []
+            },
+            {
+              "name": "Billing — Already Cancelled (409)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Error code INVALID_STATUS\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"INVALID_STATUS\");",
+                      "    pm.expect(pm.response.json().error.message).to.eql(\"Invoice is already cancelled\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{billingUrl}}/api/billing/invoices/{{phase3TestInvoiceAppointmentId}}/cancel",
+                "description": "Run after successful cancellation of the same invoice."
+              },
+              "response": []
+            },
+            {
+              "name": "Billing — Invoice Not Found (404)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"JSON response\", function () { pm.response.to.be.json; });",
+                      "pm.test(\"Error code NOT_FOUND\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\");",
+                      "    pm.expect(pm.response.json().error.message).to.eql(\"Invoice not found\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{billingUrl}}/api/billing/invoices/{{phase3MissingId}}/cancel",
+                "description": "Ensure no invoice exists for phase3MissingId."
+              },
+              "response": []
+            }
+          ]
         }
       ]
     },
@@ -2594,6 +3151,18 @@
     {
       "key": "bookingOtherDoctorId",
       "value": "2"
+    },
+    {
+      "key": "phase3TestAppointmentId",
+      "value": "1"
+    },
+    {
+      "key": "phase3TestInvoiceAppointmentId",
+      "value": "9999"
+    },
+    {
+      "key": "phase3MissingId",
+      "value": "999999"
     }
   ]
 }
