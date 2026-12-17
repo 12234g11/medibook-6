@@ -66,10 +66,39 @@ Login JSON example:
 }
 ```
 
-The appointment-history endpoint returns the profile and appointments, enriched with doctor/slot details over REST. See [Phase 3 history](PHASE3.md) for the response, frontend handoff and Postman checks. Configure `DOCTOR_SERVICE_URL` as well as `APPOINTMENT_SERVICE_URL`.
-
 ## Important
 
 - Do not commit `.env` or share your database password.
 - Passwords are stored as Werkzeug hashes, never as plain text.
 - This service accesses only the `patients` table. Appointment history is retrieved through the Appointment Service API.
+
+
+## Phase 3: My Appointments
+
+The Servlet reads patient_id from the login session and calls Patient history.
+Patient gets the appointments from Appointment Service, then adds doctor names,
+rooms and slot dates/times through Doctor Service. It returns the profile under
+`patient` and the enriched list under `appointments`, keeping newest-first order.
+Repeated doctor/slot details are fetched once per request. SQL reads only patients.
+
+Set `APPOINTMENT_SERVICE_URL` and `DOCTOR_SERVICE_URL` in the local environment;
+their defaults are localhost ports 5001 and 5002. Open My Appointments from Browse
+Doctors after login. The page and Servlets build on the existing Frontend work.
+They display the profile and appointment details, escape displayed text and show
+Cancel only for confirmed bookings. CancelServlet checks ownership before calling
+Appointment cancel; that workflow remains a separate team task. Optional F2
+rescheduling and Doctor Dashboard are outside this part.
+
+### Testing
+
+Import [the Postman collection](postman/phase3-history.postman_collection.json).
+On a disposable database with all five services running, run Setup then History.
+Setup creates two patients and books for patient A. Patient B must have no bookings.
+Run the manual outage folders separately after stopping the named test service.
+Unknown patients return 404; a failed dependency returns 503, not an empty history.
+
+Verified: WAR build, 44 integration checks on isolated MySQL and Tomcat, 19 Newman
+assertions and 15 additional invalid-response checks. This covers profile fields,
+ordering, patient isolation, escaping, login/logout and service/database outages.
+Cancelled/completed rows were test fixtures; the full cancellation/completion
+workflows were not tested. Page verification used HTTP/JSP, not visual browser review.

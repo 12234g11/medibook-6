@@ -279,20 +279,7 @@ In Postman, set `bookingPatientId`, `bookingDoctorId` and `bookingSlotId`, run `
 
 ## Phase 3 - Patient History and My Appointments
 
-Ahmed Sheref Sayed (20230542) implements Phase 3 task 3 on
-`feature/patient-history-phase3`, based on `feature/phase2-final-integration`.
-The Patient history API returns the profile and appointments enriched with
-doctor/slot details through REST. The authenticated JSP page displays the correct
-profile, history, statuses and cancellation controls, with session ownership
-validation before forwarding cancellation to Appointment.
-
-See [the Phase 3 guide](services/patient/PHASE3.md) and import
-[the Postman collection](services/patient/postman/phase3-history.postman_collection.json).
-The setup folder creates two test patients and books one appointment, so use a
-disposable database. Run Setup and History with the services available; use the
-manual outage folders separately.
-
-Verification: 44 real-stack integration checks, 19 Newman assertions and 15
-controlled-response checks passed; the WAR built successfully. Successful
-cancellation still requires the team's separate Appointment cancellation route.
-No integration branch merge is included in this work.
+Ahmed Sheref Sayed (20230542): patient history and My Appointments, on
+`feature/patient-history-phase3` based on `feature/phase2-final-integration`.
+See the [Patient Service guide](services/patient/README.md#phase-3-my-appointments)
+for the request flow, configuration, Postman checks and testing limits.

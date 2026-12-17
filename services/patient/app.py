@@ -513,41 +513,79 @@ def history_get(url, params=None):
 
 
 def history_details(appointments, patient_id):
-    """Enrich records over REST; never read appointments/doctors/slots with SQL."""
-    doctors, slots, result = {}, {}, []
-    fields = ("appointment_id", "patient_id", "doctor_id", "slot_id", "reason",
-              "status", "created_at", "updated_at")
+    """Add doctor and slot details using their service APIs."""
+    doctors = {}
+    slots = {}
+    result = []
+
     for appointment in appointments:
         if not isinstance(appointment, dict):
             raise HistoryUnavailable()
+
         for field in ("appointment_id", "patient_id", "doctor_id", "slot_id"):
-            if type(appointment.get(field)) is not int or appointment[field] <= 0:
+            value = appointment.get(field)
+            if type(value) is not int or value <= 0:
                 raise HistoryUnavailable()
+
         if appointment["patient_id"] != patient_id:
-            # Do not return another patient's records if a dependency misfilters.
             raise HistoryUnavailable()
         if appointment.get("status") not in ("CONFIRMED", "CANCELLED", "COMPLETED"):
             raise HistoryUnavailable()
-        doctor_id, slot_id = appointment["doctor_id"], appointment["slot_id"]
+
+        doctor_id = appointment["doctor_id"]
+        slot_id = appointment["slot_id"]
+
+        # Reuse details when several appointments have the same doctor or slot.
         if doctor_id not in doctors:
-            doctor = history_get(config.DOCTOR_SERVICE_URL.rstrip("/") + f"/api/doctors/{doctor_id}")
+            doctor_url = config.DOCTOR_SERVICE_URL.rstrip("/")
+            doctor_url += f"/api/doctors/{doctor_id}"
+            doctor = history_get(doctor_url)
+
             if (not isinstance(doctor, dict) or doctor.get("doctor_id") != doctor_id
                     or not isinstance(doctor.get("name"), str) or "room" not in doctor):
                 raise HistoryUnavailable()
-            doctors[doctor_id] = {key: doctor[key] for key in ("doctor_id", "name", "room")}
+
+            doctors[doctor_id] = {
+                "doctor_id": doctor["doctor_id"],
+                "name": doctor["name"],
+                "room": doctor["room"]
+            }
+
         if slot_id not in slots:
-            slot = history_get(config.DOCTOR_SERVICE_URL.rstrip("/") + f"/api/slots/{slot_id}")
+            slot_url = config.DOCTOR_SERVICE_URL.rstrip("/")
+            slot_url += f"/api/slots/{slot_id}"
+            slot = history_get(slot_url)
+
             if (not isinstance(slot, dict) or slot.get("slot_id") != slot_id
                     or slot.get("doctor_id") != doctor_id
                     or not isinstance(slot.get("slot_date"), str)
                     or not isinstance(slot.get("start_time"), str)):
                 raise HistoryUnavailable()
-            slots[slot_id] = {key: slot[key] for key in ("slot_id", "doctor_id", "slot_date", "start_time")}
+
+            slots[slot_id] = {
+                "slot_id": slot["slot_id"],
+                "doctor_id": slot["doctor_id"],
+                "slot_date": slot["slot_date"],
+                "start_time": slot["start_time"]
+            }
+
         if slots[slot_id]["doctor_id"] != doctor_id:
             raise HistoryUnavailable()
-        row = {key: appointment.get(key) for key in fields}
-        row["doctor"], row["slot"] = doctors[doctor_id], slots[slot_id]
+
+        row = {
+            "appointment_id": appointment.get("appointment_id"),
+            "patient_id": appointment.get("patient_id"),
+            "doctor_id": appointment.get("doctor_id"),
+            "slot_id": appointment.get("slot_id"),
+            "reason": appointment.get("reason"),
+            "status": appointment.get("status"),
+            "created_at": appointment.get("created_at"),
+            "updated_at": appointment.get("updated_at"),
+            "doctor": doctors[doctor_id],
+            "slot": slots[slot_id]
+        }
         result.append(row)
+
     return result
 
 
@@ -561,9 +599,13 @@ def get_patient_appointments(patient_id):
     if patient is None:
         return error_response("NOT_FOUND", "Patient not found", 404)
     try:
-        data = history_get(config.APPOINTMENT_SERVICE_URL.rstrip("/") + "/api/appointments",
-                           {"patient_id": patient_id})
-        appointments = data.get("appointments") if isinstance(data, dict) else data
+        url = config.APPOINTMENT_SERVICE_URL.rstrip("/") + "/api/appointments"
+        data = history_get(url, {"patient_id": patient_id})
+
+        if isinstance(data, dict):
+            appointments = data.get("appointments")
+        else:
+            appointments = data
         if not isinstance(appointments, list):
             raise HistoryUnavailable()
         appointments = history_details(appointments, patient_id)
