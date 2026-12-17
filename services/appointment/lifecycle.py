@@ -5,12 +5,69 @@ import mysql.connector
 from booking import BookingError, call_service, release_slot
 from config import (
     BILLING_SERVICE_URL,
+    DOCTOR_SERVICE_URL,
     PATIENT_SERVICE_URL,
     NOTIFICATION_SERVICE_URL,
 )
 from db import get_db_connection
 
 logger = logging.getLogger(__name__)
+
+
+def get_confirmed_appointment(appointment_id):
+    """Read and validate before any downstream call or database write."""
+    try:
+        with get_db_connection() as conn:
+            with conn.cursor(dictionary=True) as cursor:
+                cursor.execute(
+                    """
+                    SELECT appointment_id, patient_id, doctor_id, slot_id, status
+                    FROM appointments
+                    WHERE appointment_id = %s
+                    """,
+                    (appointment_id,),
+                )
+                appointment = cursor.fetchone()
+    except mysql.connector.Error:
+        logger.exception("Appointment database error")
+        raise BookingError(
+            "SERVICE_UNAVAILABLE", "Appointment database is unavailable", 503
+        )
+
+    if appointment is None:
+        raise BookingError("NOT_FOUND", "Appointment not found", 404)
+    if appointment["status"] != "CONFIRMED":
+        raise BookingError(
+            "INVALID_STATUS",
+            "Only CONFIRMED appointments can be cancelled or completed",
+            409,
+        )
+    return appointment
+
+
+def check_dependency(url, description, is_valid):
+    """Read real dependency data before mutating the appointment.
+
+    A health endpoint alone does not prove that the database is reachable.
+    This check avoids partial writes for existing outages, not failures
+    that occur after the check has succeeded.
+    """
+    try:
+        data = call_service("GET", url)
+    except BookingError as error:
+        raise BookingError(
+            "SERVICE_UNAVAILABLE",
+            f"{description} unavailable or could not be verified. "
+            "No changes were made by this request.",
+            503,
+        ) from error
+    if not is_valid(data):
+        raise BookingError(
+            "SERVICE_UNAVAILABLE",
+            f"{description} is not in the expected state. "
+            "No changes were made by this request.",
+            503,
+        )
 
 
 def change_status(appointment_id, new_status):
@@ -108,7 +165,23 @@ def notify_patient(appointment_id, notification_type):
 
 
 def cancel_appointment(appointment_id):
-    # Section 6.2: cancel, release slot, cancel invoice, notify.
+    # Read-only checks first; keep the Section 6.2 mutation order.
+    appointment = get_confirmed_appointment(appointment_id)
+    check_dependency(
+        f"{BILLING_SERVICE_URL}/api/billing/invoices/{appointment_id}",
+        "Billing invoice",
+        lambda data: data.get("appointment_id") == appointment_id
+        and data.get("patient_id") == appointment["patient_id"]
+        and data.get("status") == "ISSUED",
+    )
+    check_dependency(
+        f"{DOCTOR_SERVICE_URL}/api/slots/{appointment['slot_id']}",
+        "Doctor slot",
+        lambda data: data.get("slot_id") == appointment["slot_id"]
+        and data.get("doctor_id") == appointment["doctor_id"]
+        and data.get("status") == "BOOKED",
+    )
+    # Conditional UPDATE still prevents simultaneous Cancel/Complete.
     appointment = change_status(appointment_id, "CANCELLED")
 
     required_step(
@@ -131,7 +204,15 @@ def cancel_appointment(appointment_id):
 
 
 def complete_appointment(appointment_id):
-    # Section 6.3: complete, increment visits, notify.
+    # Read-only check first; keep the Section 6.3 mutation order.
+    appointment = get_confirmed_appointment(appointment_id)
+    check_dependency(
+        f"{PATIENT_SERVICE_URL}/api/patients/{appointment['patient_id']}",
+        "Patient profile",
+        lambda data: data.get("patient_id") == appointment["patient_id"]
+        and type(data.get("completed_visits")) is int
+        and data["completed_visits"] >= 0,
+    )
     appointment = change_status(appointment_id, "COMPLETED")
     patient_id = appointment["patient_id"]
 
