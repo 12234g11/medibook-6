@@ -256,7 +256,7 @@
 
         <div>
             <strong>Patient:</strong>
-            <%= View.escape(session.getAttribute("patient_name")) %>
+            <%= View.escape(request.getAttribute("patientName")) %>
         </div>
 
         <div>

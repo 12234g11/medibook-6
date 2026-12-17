@@ -20,10 +20,4 @@ HTTP/browser checklist on a disposable database:
    notification notice, with the invoice still saved.
 6. Check displayed values containing <, >, quotes and ampersands are escaped.
 
-Billing is intentionally unchanged. Full successful booking remains blocked
-until its invoice POST/GET endpoints are provided. No integration merge is
-performed by these changes.
-
-Verification boundary: MySQL integration was deferred at the user's request.
-Contract checks use controlled database/service responses; successful
-end-to-end booking requires the pending Billing invoice APIs and a MySQL run.
+The integrated quote and confirmation flow was verified on Tomcat with all five services and MySQL.

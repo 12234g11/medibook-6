@@ -498,81 +498,121 @@ def add_completed_visit(patient_id):
 # GET /api/patients/<patient_id>/appointments
 # ---------------------------------------------------------------------------
 
+class HistoryUnavailable(Exception):
+    """A dependency did not provide a complete, valid history response."""
+
+
+def history_get(url, params=None):
+    try:
+        response = requests.get(url, params=params, timeout=config.REQUEST_TIMEOUT)
+        if response.status_code != 200:
+            raise HistoryUnavailable()
+        return response.json()
+    except (requests.RequestException, ValueError) as error:
+        raise HistoryUnavailable() from error
+
+
+def history_details(appointments, patient_id):
+    """Add doctor and slot details using their service APIs."""
+    doctors = {}
+    slots = {}
+    result = []
+
+    for appointment in appointments:
+        if not isinstance(appointment, dict):
+            raise HistoryUnavailable()
+
+        for field in ("appointment_id", "patient_id", "doctor_id", "slot_id"):
+            value = appointment.get(field)
+            if type(value) is not int or value <= 0:
+                raise HistoryUnavailable()
+
+        if appointment["patient_id"] != patient_id:
+            raise HistoryUnavailable()
+        if appointment.get("status") not in ("CONFIRMED", "CANCELLED", "COMPLETED"):
+            raise HistoryUnavailable()
+
+        doctor_id = appointment["doctor_id"]
+        slot_id = appointment["slot_id"]
+
+        # Reuse details when several appointments have the same doctor or slot.
+        if doctor_id not in doctors:
+            doctor_url = config.DOCTOR_SERVICE_URL.rstrip("/")
+            doctor_url += f"/api/doctors/{doctor_id}"
+            doctor = history_get(doctor_url)
+
+            if (not isinstance(doctor, dict) or doctor.get("doctor_id") != doctor_id
+                    or not isinstance(doctor.get("name"), str) or "room" not in doctor):
+                raise HistoryUnavailable()
+
+            doctors[doctor_id] = {
+                "doctor_id": doctor["doctor_id"],
+                "name": doctor["name"],
+                "room": doctor["room"]
+            }
+
+        if slot_id not in slots:
+            slot_url = config.DOCTOR_SERVICE_URL.rstrip("/")
+            slot_url += f"/api/slots/{slot_id}"
+            slot = history_get(slot_url)
+
+            if (not isinstance(slot, dict) or slot.get("slot_id") != slot_id
+                    or slot.get("doctor_id") != doctor_id
+                    or not isinstance(slot.get("slot_date"), str)
+                    or not isinstance(slot.get("start_time"), str)):
+                raise HistoryUnavailable()
+
+            slots[slot_id] = {
+                "slot_id": slot["slot_id"],
+                "doctor_id": slot["doctor_id"],
+                "slot_date": slot["slot_date"],
+                "start_time": slot["start_time"]
+            }
+
+        if slots[slot_id]["doctor_id"] != doctor_id:
+            raise HistoryUnavailable()
+
+        row = {
+            "appointment_id": appointment.get("appointment_id"),
+            "patient_id": appointment.get("patient_id"),
+            "doctor_id": appointment.get("doctor_id"),
+            "slot_id": appointment.get("slot_id"),
+            "reason": appointment.get("reason"),
+            "status": appointment.get("status"),
+            "created_at": appointment.get("created_at"),
+            "updated_at": appointment.get("updated_at"),
+            "doctor": doctors[doctor_id],
+            "slot": slots[slot_id]
+        }
+        result.append(row)
+
+    return result
+
+
 @app.route("/api/patients/<int:patient_id>/appointments", methods=["GET"])
 def get_patient_appointments(patient_id):
-    # First confirm the patient exists using this service's own table.
     try:
         patient = get_patient_row(patient_id)
     except mysql.connector.Error:
         app.logger.exception("Could not load patient before appointment lookup")
-        return error_response(
-            "SERVICE_UNAVAILABLE",
-            "Patient database is unavailable",
-            503
-        )
-
+        return error_response("SERVICE_UNAVAILABLE", "Patient database is unavailable", 503)
     if patient is None:
-        return error_response(
-            "NOT_FOUND",
-            "Patient not found",
-            404
-        )
-
-    # Appointment records belong to Appointment Service. Never query its table.
-    url = config.APPOINTMENT_SERVICE_URL.rstrip("/") + "/api/appointments"
-
+        return error_response("NOT_FOUND", "Patient not found", 404)
     try:
-        response = requests.get(
-            url,
-            params={"patient_id": patient_id},
-            timeout=config.REQUEST_TIMEOUT
-        )
-    except requests.exceptions.RequestException:
-        app.logger.exception("Could not contact Appointment Service")
-        return error_response(
-            "SERVICE_UNAVAILABLE",
-            "Appointment service is unavailable",
-            503
-        )
+        url = config.APPOINTMENT_SERVICE_URL.rstrip("/") + "/api/appointments"
+        data = history_get(url, {"patient_id": patient_id})
 
-    if response.status_code != 200:
-        app.logger.error(
-            "Appointment Service returned HTTP %s", response.status_code
-        )
-        return error_response(
-            "SERVICE_UNAVAILABLE",
-            "Could not retrieve appointments from Appointment service",
-            503
-        )
-
-    try:
-        appointment_data = response.json()
-    except ValueError:
-        return error_response(
-            "SERVICE_UNAVAILABLE",
-            "Appointment service returned an invalid response",
-            503
-        )
-
-    # Accept either a direct list or an object containing an appointments list.
-    if isinstance(appointment_data, list):
-        appointments = appointment_data
-    elif (
-        isinstance(appointment_data, dict)
-        and isinstance(appointment_data.get("appointments"), list)
-    ):
-        appointments = appointment_data["appointments"]
-    else:
-        return error_response(
-            "SERVICE_UNAVAILABLE",
-            "Appointment service returned an unexpected response",
-            503
-        )
-
-    return jsonify({
-        "patient": patient_to_json(patient),
-        "appointments": appointments
-    }), 200
+        if isinstance(data, dict):
+            appointments = data.get("appointments")
+        else:
+            appointments = data
+        if not isinstance(appointments, list):
+            raise HistoryUnavailable()
+        appointments = history_details(appointments, patient_id)
+    except HistoryUnavailable:
+        return error_response("SERVICE_UNAVAILABLE",
+                              "Could not retrieve appointment history from a required service", 503)
+    return jsonify({"patient": patient_to_json(patient), "appointments": appointments}), 200
 
 
 # ---------------------------------------------------------------------------
@@ -607,5 +647,5 @@ if __name__ == "__main__":
     app.run(
         host="127.0.0.1",
         port=config.PORT,
-        debug=True
+        debug=False
     )

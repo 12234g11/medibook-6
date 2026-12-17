@@ -396,6 +396,7 @@
                       "    pm.expect(body.notification).to.eql(\"SENT\");",
                       "    pm.expect(body.invoice.total).to.be.a(\"number\");",
                       "    pm.expect(body.invoice.booking_fee).to.eql(26);",
+                      "    pm.collectionVariables.set('bookingAppointmentId', body.appointment_id);",
                       "});"
                     ]
                   }
@@ -568,6 +569,52 @@
               "response": []
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Phase 2 - Booking and confirmation lookup",
+      "description": "Run Book - Success first with a registered patient and a fresh slot. Run the explicit resend last, only on a disposable database.",
+      "item": [
+        {
+          "name": "Appointment detail",
+          "request": {"method": "GET", "url": "{{appointmentUrl}}/api/appointments/{{bookingAppointmentId}}"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Confirmed appointment', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('CONFIRMED'); });"]}}]
+        },
+        {
+          "name": "Appointment detail - missing",
+          "request": {"method": "GET", "url": "{{appointmentUrl}}/api/appointments/{{missingId}}"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Missing appointment', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'); });"]}}]
+        },
+        {
+          "name": "Appointment history",
+          "request": {"method": "GET", "url": "{{appointmentUrl}}/api/appointments?patient_id={{bookingPatientId}}"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('History includes booking', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().some(row => row.appointment_id === Number(pm.collectionVariables.get('bookingAppointmentId')))).to.be.true; });"]}}]
+        },
+        {
+          "name": "Appointment history - missing filter",
+          "request": {"method": "GET", "url": "{{appointmentUrl}}/api/appointments"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Patient filter required', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"]}}]
+        },
+        {
+          "name": "Confirmation logs",
+          "request": {"method": "GET", "url": "{{notificationUrl}}/api/notifications?patient_id={{bookingPatientId}}"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('One email and one SMS for this booking', () => { pm.response.to.have.status(200); const channels = pm.response.json().filter(row => row.appointment_id === Number(pm.collectionVariables.get('bookingAppointmentId'))).map(row => row.channel); pm.expect(channels.sort()).to.eql(['EMAIL', 'SMS']); });"]}}]
+        },
+        {
+          "name": "Confirmation logs - missing filter",
+          "request": {"method": "GET", "url": "{{notificationUrl}}/api/notifications"},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Patient filter required', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"]}}]
+        },
+        {
+          "name": "Send confirmation - invalid appointment ID",
+          "request": {"method": "POST", "url": "{{notificationUrl}}/api/notifications/send", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"appointment_id\":0,\"type\":\"CONFIRMED\"}"}},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Invalid ID rejected', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'); });"]}}]
+        },
+        {
+          "name": "Send confirmation again - manual, disposable database only",
+          "request": {"method": "POST", "url": "{{notificationUrl}}/api/notifications/send", "header": [{"key": "Content-Type", "value": "application/json"}], "body": {"mode": "raw", "raw": "{\"appointment_id\":{{bookingAppointmentId}},\"type\":\"CONFIRMED\"}"}},
+          "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": ["pm.test('Two more rows logged', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().logged).to.eql(2); });"]}}]
         }
       ]
     },
@@ -1276,6 +1323,380 @@
             "url": "{{billingUrl}}/health"
           },
           "response": []
+        },
+        {
+          "name": "Phase 2 - Quotes and Invoices (manual test IDs)",
+          "description": "Run after creating test patients through Patient Service. Set the three patient ID collection variables. The GOLD patient must have exactly 5 completed visits for the expected 134.00 example. Requests with missing patient IDs are skipped automatically.",
+          "item": [
+            {
+              "name": "Quote - No Insurance (expected 376.00)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const patientId = pm.collectionVariables.get(\"billingNoInsurancePatientId\");",
+                      "if (!patientId) {",
+                      "    console.log(\"Set billingNoInsurancePatientId first; skipping this manual test.\");",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"No-insurance quote is correct\", function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.insurance_covered).to.eql(0);",
+                      "    pm.expect(body.booking_fee).to.eql(26);",
+                      "    pm.expect(body.total).to.eql(376);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{billingUrl}}/api/billing/quote",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"patient_id\": {{billingNoInsurancePatientId}},\n  \"doctor_id\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Quote - BASIC (expected 201.00)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const patientId = pm.collectionVariables.get(\"billingBasicPatientId\");",
+                      "if (!patientId) {",
+                      "    console.log(\"Set billingBasicPatientId first; skipping this manual test.\");",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"BASIC quote is correct\", function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.insurance_covered).to.eql(175);",
+                      "    pm.expect(body.booking_fee).to.eql(26);",
+                      "    pm.expect(body.total).to.eql(201);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{billingUrl}}/api/billing/quote",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"patient_id\": {{billingBasicPatientId}},\n  \"doctor_id\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Quote - GOLD with 5 visits (expected 134.00)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const patientId = pm.collectionVariables.get(\"billingGoldPatientId\");",
+                      "if (!patientId) {",
+                      "    console.log(\"Set billingGoldPatientId first; skipping this manual test.\");",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"GOLD loyalty quote is correct\", function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.loyalty_discount).to.eql(60);",
+                      "    pm.expect(body.insurance_covered).to.eql(432);",
+                      "    pm.expect(body.booking_fee).to.eql(26);",
+                      "    pm.expect(body.total).to.eql(134);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{billingUrl}}/api/billing/quote",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"patient_id\": {{billingGoldPatientId}},\n  \"doctor_id\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Invoice - BASIC patient",
+              "description": "The pre-request script creates a fresh positive appointment_id for this independent Billing test. This ID is not a real Appointment row; the invoices schema intentionally has no cross-service foreign key.",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const patientId = pm.collectionVariables.get(\"billingBasicPatientId\");",
+                      "if (!patientId) {",
+                      "    console.log(\"Set billingBasicPatientId first; skipping this manual test.\");",
+                      "    pm.execution.skipRequest();",
+                      "} else {",
+                      "    const appointmentId = Math.floor(Date.now() / 1000);",
+                      "    pm.collectionVariables.set(\"billingTestAppointmentId\", String(appointmentId));",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201 Created\", function () { pm.response.to.have.status(201); });",
+                      "pm.test(\"Invoice fields are top-level and correct\", function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.invoice_id).to.be.a(\"number\");",
+                      "    pm.expect(body.appointment_id).to.eql(Number(pm.collectionVariables.get(\"billingTestAppointmentId\")));",
+                      "    pm.expect(body.total).to.eql(201);",
+                      "    pm.expect(body.insurance_covered).to.eql(175);",
+                      "    pm.expect(body.booking_fee).to.eql(26);",
+                      "    pm.expect(body.status).to.eql(\"ISSUED\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{billingUrl}}/api/billing/invoices",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"appointment_id\": {{billingTestAppointmentId}},\n  \"patient_id\": {{billingBasicPatientId}},\n  \"doctor_id\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Create Duplicate Invoice - expected 409",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"billingTestAppointmentId\") || !pm.collectionVariables.get(\"billingBasicPatientId\")) {",
+                      "    console.log(\"Run Create Invoice first; skipping duplicate test.\");",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Duplicate invoice returns HTTP 409\", function () { pm.response.to.have.status(409); });",
+                      "pm.test(\"Error code is INVOICE_EXISTS\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"INVOICE_EXISTS\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{billingUrl}}/api/billing/invoices",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"appointment_id\": {{billingTestAppointmentId}},\n  \"patient_id\": {{billingBasicPatientId}},\n  \"doctor_id\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Get Created Invoice",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"billingTestAppointmentId\")) {",
+                      "    console.log(\"Run Create Invoice first; skipping invoice retrieval.\");",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                      "pm.test(\"Retrieved invoice amounts match\", function () {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.total).to.eql(201);",
+                      "    pm.expect(body.insurance_covered).to.eql(175);",
+                      "    pm.expect(body.booking_fee).to.eql(26);",
+                      "    pm.expect(body.status).to.eql(\"ISSUED\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{billingUrl}}/api/billing/invoices/{{billingTestAppointmentId}}"
+              },
+              "response": []
+            },
+            {
+              "name": "Get Missing Invoice - expected 404",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Missing invoice returns HTTP 404\", function () { pm.response.to.have.status(404); });",
+                      "pm.test(\"Error code is NOT_FOUND\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{billingUrl}}/api/billing/invoices/{{billingMissingAppointmentId}}"
+              },
+              "response": []
+            },
+            {
+              "name": "Create Invoice - Invalid Body - expected 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Invalid invoice body returns HTTP 400\", function () { pm.response.to.have.status(400); });",
+                      "pm.test(\"Error code is VALIDATION_ERROR\", function () {",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"VALIDATION_ERROR\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{billingUrl}}/api/billing/invoices",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"appointment_id\": 0,\n  \"patient_id\": 1,\n  \"doctor_id\": 2\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": []
+            }
+          ]
         },
         {
           "name": "Phase 3 - Invoice cancellation (Person 2)",
@@ -3151,6 +3572,35 @@
     {
       "key": "bookingOtherDoctorId",
       "value": "2"
+    },
+    {
+      "key": "bookingAppointmentId",
+      "value": ""
+    },
+    {
+      "key": "billingNoInsurancePatientId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "billingBasicPatientId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "billingGoldPatientId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "billingTestAppointmentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "billingMissingAppointmentId",
+      "value": "2147483647",
+      "type": "string"
     },
     {
       "key": "phase3TestAppointmentId",

@@ -22,7 +22,7 @@ MediBook-6 is a clinic appointment and billing system built using Service-Orient
 | Member | Name | Student ID | Responsibility |
 |---|---|---|---|
 | 1 | Yasser Khaled Fath Elbab | 20231203 | Database, Project Setup & Appointment Service |
-| 2 | Ahmed Sheref Sayed | 20230542 | Doctor & Schedule Service |
+| 2 | Ahmed Sheref Sayed | 20230542 | Doctor & Schedule Service; Phase 3 patient history and My Appointments |
 | 3 | Mohamed Sherif Mohamed Ibrahim | 20230340 | Patient Service |
 | 4 | Mohamed Abdallah Galal Hefnawy | 20231144 | Billing Service |
 | 5 | Omar Betawy | 20230263 | Notification Service, Testing & Integration |
@@ -160,6 +160,22 @@ python app.py
 
 Set `DB_PASSWORD` in each `.env` file before starting. Copy the example only if `.env` does not already exist.
 
+### Billing Service – Phase 2 endpoints
+
+Billing Service runs on port `5003` and owns `insurance_plans` and `invoices`. Its Phase 2 API includes:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/billing/quote` | Calculate the price without saving an invoice |
+| POST | `/api/billing/invoices` | Calculate and save an invoice; returns HTTP 201 |
+| GET | `/api/billing/invoices/{appointment_id}` | Retrieve the saved invoice |
+
+The quote and invoice endpoints use the same `calculate_billing_breakdown()` helper. Billing retrieves doctor data from Doctor Service and patient data from Patient Service, then reads the insurance plan from its own table. It does not read another service's tables.
+
+For Team 6, the booking fee is 26 EGP, loyalty threshold is 3 completed visits, and loyalty discount is 10%. The invoice creation response exposes `total`, `insurance_covered`, and `booking_fee` as top-level JSON properties for Appointment Service.
+
+Import the [shared Postman collection](postman/medibook-6.postman_collection.json) and use the `Phase 2 - Quotes and Invoices` folder after creating test patients. Set the no-insurance, BASIC and GOLD patient IDs in the collection. The GOLD example assumes five completed visits.
+
 ## 10. Web Application Setup
 
 Requirements: JDK 11 or newer, Maven and Apache Tomcat 10.x.
@@ -170,19 +186,15 @@ Requirements: JDK 11 or newer, Maven and Apache Tomcat 10.x.
 
 From NetBeans, open `webapp/medibook-webapp` and run it on Tomcat. Service URLs and the team number are in `webapp/medibook-webapp/src/main/resources/config.properties`.
 
-The Patient, Billing and Doctor services must be running to register, sign in, and browse doctors and slots.
+Start all five services for booking, notification and history tests.
 
 ## 11. Testing
 
-Start MySQL and all five services, then import `postman/medibook-6.postman_collection.json` into Postman and run the whole collection in order. It can also be run from the command line:
-
-```
-npx newman run postman/medibook-6.postman_collection.json
-```
-
-The run registers test patients (no insurance, `BASIC`, `GOLD`; password `secret123`) and one new patient on every run. It reserves test slots and releases them again, so use a local development database and let the run finish.
+Use an isolated test database. Start all five services and import `postman/medibook-6.postman_collection.json` into Postman. Run the setup and read-only folders before mutation tests. Select fresh slots and set the patient and appointment variables as described in each folder. Run outage and invoice cancellation cases separately with disposable fixtures. Running the entire collection in one pass mixes incompatible service states.
 
 The browser checklist and the "service is down" checks are in [Phase 1 testing](postman/PHASE1_TESTING.md).
+
+Use the [Patient history collection](services/patient/postman/phase3-history.postman_collection.json) for successful history retrieval and its outage cases.
 
 The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoints and the safe reservation.
 
@@ -199,7 +211,9 @@ The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoi
 
 ## 13. Project Status
 
-Phase 1 – Foundations – implemented. Phase 2 (booking) is next.
+- Phase 1 – Foundations: implemented in the current project snapshot.
+- Phase 2: Billing quotes and invoices, Appointment booking and lookups, Notification confirmation and history, and the JSP quote-to-confirmation flow are integrated.
+- Phase 3: patient appointment history and My Appointments are implemented on this branch. Invoice cancellation and four notification types are available. Appointment cancellation and completion, the doctor dashboard and optional rescheduling remain separate team tasks.
 
 
 ## Phase 2 - Appointment Creation
@@ -249,10 +263,19 @@ Phase 1 – Foundations – implemented. Phase 2 (booking) is next.
 - [x] Appointment persistence
 - [x] Compensation on billing failure
 - [x] Slot release verification
-- [ ] Full successful booking integration
-- [ ] Notification failure integration
-- [ ] Duplicate booking integration
-- [ ] Appointment GET routes integration
+- [x] Full successful booking integration with MySQL and Tomcat
+- [x] Notification failure integration
+- [x] Duplicate booking integration
+- [x] Appointment GET routes integration
 
-Phase 2 booking implementation is ready for team integration.
-Full integration testing is pending the remaining services.
+For a repeatable Phase 2 check, use a disposable MySQL database with the sample data and start all five services and Tomcat. Register a patient with GOLD insurance and zero completed visits. For Dr. Mona Khaled, the quote should show a consultation fee of 600 EGP, insurance coverage of 480 EGP, a booking fee of 26 EGP and a total of 146 EGP. Book a fresh available slot, confirm the same total on the confirmation page, and check the invoice, the two notification rows and the EMAIL/SMS output in the Notification console.
+
+In Postman, set `bookingPatientId`, `bookingDoctorId` and `bookingSlotId`, run `Book - Success`, then run `Phase 2 - Booking and confirmation lookup`. Run the explicit resend only on a disposable database, as it adds another two log rows.
+
+
+## Phase 3 - Patient History and My Appointments
+
+Ahmed Sheref Sayed (20230542): patient history and My Appointments, on
+`feature/patient-history-phase3` based on `feature/phase2-final-integration`.
+See the [Patient Service guide](services/patient/README.md#phase-3-my-appointments)
+for the request flow, configuration, Postman checks and testing limits.

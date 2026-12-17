@@ -44,7 +44,7 @@ public class MyAppointmentsServlet extends HttpServlet {
                     ? reply.getAsJsonArray("appointments")
                     : new JsonArray();
 
-            List appointments = new ArrayList<>();
+            List<Map<String, String>> appointments = new ArrayList<>();
             for (JsonElement element : rawAppointments) {
                 if (!element.isJsonObject()) {
                     continue;
@@ -64,8 +64,10 @@ public class MyAppointmentsServlet extends HttpServlet {
             }
 
             request.setAttribute("appointments", appointments);
-            request.setAttribute("completedVisits", View.text(reply, "completed_visits"));
-            request.setAttribute("insurancePlan", View.text(reply, "insurance_plan_code"));
+            JsonObject patient = reply.getAsJsonObject("patient");
+            request.setAttribute("patientName", View.text(patient, "name"));
+            request.setAttribute("completedVisits", View.text(patient, "completed_visits"));
+            request.setAttribute("insurancePlan", View.text(patient, "insurance_plan_code"));
             request.getRequestDispatcher("/my-appointments.jsp").forward(request, response);
         } catch (ApiException e) {
             ErrorPage.show(request, response, e, "/index");

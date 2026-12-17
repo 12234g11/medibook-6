@@ -18,16 +18,16 @@ SERVICE_NAME = "appointment"
 PORT = 5001
 
 # Database Configuration
-DB_HOST = "127.0.0.1"
-DB_PORT = 3306
-DB_NAME = "clinic_system"
-DB_USER = "clinic_user"
+DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
+DB_PORT = int(os.getenv("DB_PORT", "3306"))
+DB_NAME = os.getenv("DB_NAME", "clinic_system")
+DB_USER = os.getenv("DB_USER", "clinic_user")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
 
 # Microservices URLs
-DOCTOR_SERVICE_URL = "http://localhost:5002"
-BILLING_SERVICE_URL = "http://localhost:5003"
-PATIENT_SERVICE_URL = "http://localhost:5004"
-NOTIFICATION_SERVICE_URL = "http://localhost:5005"
+DOCTOR_SERVICE_URL = os.getenv("DOCTOR_SERVICE_URL", "http://localhost:5002")
+BILLING_SERVICE_URL = os.getenv("BILLING_SERVICE_URL", "http://localhost:5003")
+PATIENT_SERVICE_URL = os.getenv("PATIENT_SERVICE_URL", "http://localhost:5004")
+NOTIFICATION_SERVICE_URL = os.getenv("NOTIFICATION_SERVICE_URL", "http://localhost:5005")
 
 REQUEST_TIMEOUT = 3

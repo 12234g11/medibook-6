@@ -37,4 +37,5 @@ APPOINTMENT_SERVICE_URL = os.getenv(
     "APPOINTMENT_SERVICE_URL",
     "http://localhost:5001"
 )
+DOCTOR_SERVICE_URL = os.getenv("DOCTOR_SERVICE_URL", "http://localhost:5002")
 REQUEST_TIMEOUT = 3

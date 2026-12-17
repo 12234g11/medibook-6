@@ -235,7 +235,7 @@
         <h3>Reason for Visit</h3>
 
         <form method="post"
-              action="<%= request.getContextPath() %>/book">
+              action="<%= request.getContextPath() %>/confirm-booking">
 
             <input type="hidden"
                    name="doctor_id"
