@@ -1,4 +1,3 @@
-
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
@@ -6,6 +5,7 @@ import mysql.connector
 
 from config import SERVICE_NAME, PORT
 from booking import book_appointment, BookingError
+from lifecycle import cancel_appointment, complete_appointment
 from db import get_db_connection
 
 
@@ -100,6 +100,18 @@ def get_appointment(appointment_id):
             "Appointment database is unavailable",
             503
         )
+
+
+# Phase 3: Cancel Appointment
+@app.route("/api/appointments/<int:appointment_id>/cancel", methods=["PUT"])
+def cancel(appointment_id):
+    return jsonify(cancel_appointment(appointment_id)), 200
+
+
+# Phase 3: Complete Appointment
+@app.route("/api/appointments/<int:appointment_id>/complete", methods=["PUT"])
+def complete(appointment_id):
+    return jsonify(complete_appointment(appointment_id)), 200
 
 
 # Booking Error Handler
