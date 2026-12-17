@@ -14,6 +14,4 @@ doctor/slot details over HTTP. Doctor reads/writes only doctors and slots.
 SQL reservation remains conditional on AVAILABLE, so concurrent bookings cannot
 both reserve one slot. Date/time contracts are YYYY-MM-DD and HH:MM.
 
-Verification boundary: MySQL integration was deferred at the user's request.
-Contract checks use controlled database/service responses; successful
-end-to-end booking requires the pending Billing invoice APIs and a MySQL run.
+On MySQL, the integrated booking reserved a slot, rejected a duplicate request and released a slot when Billing was unavailable.

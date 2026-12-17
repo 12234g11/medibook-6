@@ -13,12 +13,11 @@ Import `postman/phase2.postman_collection.json` from this service directory.
 Run Read-only checks first. Mutation checks need a registered patient, an
 AVAILABLE slot for the selected doctor, and all dependencies ready.
 
-Billing's POST/GET invoice endpoints are a pending external dependency. No
-Billing changes are included here. With Billing unavailable or missing its
-invoice endpoint, expect 503, a CANCELLED appointment and an AVAILABLE slot.
+Billing's POST/GET invoice endpoints are required for a successful booking.
+With Billing unavailable or missing its invoice endpoint, expect 503, a
+CANCELLED appointment and an AVAILABLE slot.
 With Notification unavailable after a successful invoice, expect 201 CONFIRMED
 and notification FAILED. Verify both cases using a disposable database only.
 
-Verification boundary: MySQL integration was deferred at the user's request.
-Contract checks use controlled database/service responses; successful
-end-to-end booking requires the pending Billing invoice APIs and a MySQL run.
+A successful end-to-end booking was verified with MySQL and all five services.
+See the root README for the shared integration checklist.
