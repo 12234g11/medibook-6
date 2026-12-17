@@ -66,7 +66,7 @@ Login JSON example:
 }
 ```
 
-The appointment-history endpoint calls the Appointment Service. It will only work once that service implements `GET /api/appointments?patient_id=...` as specified in the project brief.
+The appointment-history endpoint returns the profile and appointments, enriched with doctor/slot details over REST. See [Phase 3 history](PHASE3.md) for the response, frontend handoff and Postman checks. Configure `DOCTOR_SERVICE_URL` as well as `APPOINTMENT_SERVICE_URL`.
 
 ## Important
 

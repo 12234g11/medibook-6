@@ -1,0 +1,278 @@
+{
+  "info": {
+    "name": "MediBook-6 Phase 3 - Patient history",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use a DISPOSABLE database with all five services running. Setup registers two patients, selects an available slot and books for patient A. History checks enriched appointments and patient B isolation. Run manual outage folders only after stopping the named test service."
+  },
+  "variable": [
+    {
+      "key": "patient_url",
+      "value": "http://localhost:5004"
+    },
+    {
+      "key": "patient_a_id",
+      "value": ""
+    },
+    {
+      "key": "patient_b_id",
+      "value": ""
+    },
+    {
+      "key": "appointment_url",
+      "value": "http://localhost:5001"
+    },
+    {
+      "key": "doctor_url",
+      "value": "http://localhost:5002"
+    },
+    {
+      "key": "doctor_id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup - disposable database only",
+      "item": [
+        {
+          "name": "Register history patient A",
+          "request": {
+            "method": "POST",
+            "url": "{{patient_url}}/api/patients/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"History Patient A\", \"email\": \"history-A-{{$guid}}@example.test\", \"phone\": \"01012345678\", \"password\": \"history-demo-only\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Save patient\", () => { const p=pm.response.json(); pm.expect(p).not.to.have.property(\"password_hash\"); pm.collectionVariables.set(\"patient_a_id\",p.patient_id); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register history patient B",
+          "request": {
+            "method": "POST",
+            "url": "{{patient_url}}/api/patients/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"History Patient B\", \"email\": \"history-B-{{$guid}}@example.test\", \"phone\": \"01012345678\", \"password\": \"history-demo-only\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Save patient\", () => { const p=pm.response.json(); pm.expect(p).not.to.have.property(\"password_hash\"); pm.collectionVariables.set(\"patient_b_id\",p.patient_id); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Choose available test slot",
+          "request": {
+            "method": "GET",
+            "url": "{{doctor_url}}/api/doctors/{{doctor_id}}/slots",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Available slot exists\", () => { const slots=pm.response.json(); pm.expect(slots.length).to.be.above(0); pm.collectionVariables.set(\"history_slot_id\",slots[0].slot_id); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Book history fixture for patient A",
+          "request": {
+            "method": "POST",
+            "url": "{{appointment_url}}/api/appointments/book",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"patient_id\":{{patient_a_id}},\"doctor_id\":{{doctor_id}},\"slot_id\":{{history_slot_id}},\"reason\":\"Postman history demonstration\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Confirmed booking\", () => { const a=pm.response.json(); pm.expect(a.status).to.eql(\"CONFIRMED\"); pm.collectionVariables.set(\"history_appointment_id\",a.appointment_id); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "History",
+      "item": [
+        {
+          "name": "Patient A profile and history",
+          "request": {
+            "method": "GET",
+            "url": "{{patient_url}}/api/patients/{{patient_a_id}}/appointments",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Profile and own enriched appointments\", () => { const d=pm.response.json(); pm.expect(d.patient.patient_id).to.eql(Number(pm.collectionVariables.get(\"patient_a_id\"))); pm.expect(d.patient).not.to.have.property(\"password_hash\"); pm.expect(d.appointments).to.be.an(\"array\"); d.appointments.forEach(a => { pm.expect(a.patient_id).to.eql(d.patient.patient_id); pm.expect(a.doctor.name).to.be.a(\"string\"); pm.expect(a.doctor).to.have.property(\"room\"); pm.expect(a.slot.slot_date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); pm.expect(a.slot.start_time).to.match(/^\\d{2}:\\d{2}$/); }); });",
+                  "pm.test(\"Booked appointment appears\", () => pm.expect(pm.response.json().appointments.map(a => a.appointment_id)).to.include(Number(pm.collectionVariables.get(\"history_appointment_id\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patient B empty history",
+          "request": {
+            "method": "GET",
+            "url": "{{patient_url}}/api/patients/{{patient_b_id}}/appointments",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Empty history\", () => pm.expect(pm.response.json().appointments).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown patient",
+          "request": {
+            "method": "GET",
+            "url": "{{patient_url}}/api/patients/2147483647/appointments",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Team error\", () => { const e=pm.response.json().error; pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Manual - stop Appointment first",
+      "item": [
+        {
+          "name": "Appointment unavailable",
+          "request": {
+            "method": "GET",
+            "url": "{{patient_url}}/api/patients/{{patient_a_id}}/appointments",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"Team error\", () => { const e=pm.response.json().error; pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Manual - stop Doctor first; patient A needs a booking",
+      "item": [
+        {
+          "name": "Doctor unavailable",
+          "request": {
+            "method": "GET",
+            "url": "{{patient_url}}/api/patients/{{patient_a_id}}/appointments",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"Team error\", () => { const e=pm.response.json().error; pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

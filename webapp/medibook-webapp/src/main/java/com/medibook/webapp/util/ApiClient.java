@@ -48,6 +48,10 @@ public final class ApiClient {
         return asObject(send(builder));
     }
 
+    public static JsonObject putObject(String url) throws ApiException {
+        return asObject(send(request(url).PUT(HttpRequest.BodyPublishers.noBody())));
+    }
+
     private static HttpRequest.Builder request(String url) {
         return HttpRequest.newBuilder()
                 .uri(URI.create(url))

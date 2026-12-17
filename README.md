@@ -22,7 +22,7 @@ MediBook-6 is a clinic appointment and billing system built using Service-Orient
 | Member | Name | Student ID | Responsibility |
 |---|---|---|---|
 | 1 | Yasser Khaled Fath Elbab | 20231203 | Database, Project Setup & Appointment Service |
-| 2 | Ahmed Sheref Sayed | 20230542 | Doctor & Schedule Service |
+| 2 | Ahmed Sheref Sayed | 20230542 | Doctor & Schedule Service; Phase 3 patient history and My Appointments |
 | 3 | Mohamed Sherif Mohamed Ibrahim | 20230340 | Patient Service |
 | 4 | Mohamed Abdallah Galal Hefnawy | 20231144 | Billing Service |
 | 5 | Omar Betawy | 20230263 | Notification Service, Testing & Integration |
@@ -217,7 +217,7 @@ The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoi
 
 - Phase 1 – Foundations: implemented in the current project snapshot.
 - Phase 2: Billing quotes and invoices, Appointment booking and lookups, Notification confirmation and history, and the JSP quote-to-confirmation flow are integrated.
-- Phase 3 tasks (cancellation, completion, and the doctor dashboard) are not part of this milestone.
+- Phase 3: patient appointment history and My Appointments are implemented on this branch. Cancellation/completion, the doctor dashboard and optional rescheduling are separate team tasks.
 
 
 ## Phase 2 - Appointment Creation
@@ -275,3 +275,24 @@ The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoi
 For a repeatable Phase 2 check, use a disposable MySQL database with the sample data and start all five services and Tomcat. Register a patient with GOLD insurance and zero completed visits. For Dr. Mona Khaled, the quote should show a consultation fee of 600 EGP, insurance coverage of 480 EGP, a booking fee of 26 EGP and a total of 146 EGP. Book a fresh available slot, confirm the same total on the confirmation page, and check the invoice, the two notification rows and the EMAIL/SMS output in the Notification console.
 
 In Postman, set `bookingPatientId`, `bookingDoctorId` and `bookingSlotId`, run `Book - Success`, then run `Phase 2 - Booking and confirmation lookup`. Run the explicit resend only on a disposable database, as it adds another two log rows.
+
+
+## Phase 3 - Patient History and My Appointments
+
+Ahmed Sheref Sayed (20230542) implements Phase 3 task 3 on
+`feature/patient-history-phase3`, based on `feature/phase2-final-integration`.
+The Patient history API returns the profile and appointments enriched with
+doctor/slot details through REST. The authenticated JSP page displays the correct
+profile, history, statuses and cancellation controls, with session ownership
+validation before forwarding cancellation to Appointment.
+
+See [the Phase 3 guide](services/patient/PHASE3.md) and import
+[the Postman collection](services/patient/postman/phase3-history.postman_collection.json).
+The setup folder creates two test patients and books one appointment, so use a
+disposable database. Run Setup and History with the services available; use the
+manual outage folders separately.
+
+Verification: 44 real-stack integration checks, 19 Newman assertions and 15
+controlled-response checks passed; the WAR built successfully. Successful
+cancellation still requires the team's separate Appointment cancellation route.
+No integration branch merge is included in this work.

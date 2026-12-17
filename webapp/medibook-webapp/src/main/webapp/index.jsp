@@ -43,6 +43,7 @@
         <h2><%= ConfigUtil.getClinicName() %> - Our Doctors</h2>
         <div class="session-info">
             <span>Signed in as <strong><%= View.escape(session.getAttribute("patient_name")) %></strong></span>
+            <a class="btn secondary" href="<%= request.getContextPath() %>/my-appointments">My Appointments</a>
             <form method="post" action="logout"><button type="submit">Logout</button></form>
         </div>
     </div>
