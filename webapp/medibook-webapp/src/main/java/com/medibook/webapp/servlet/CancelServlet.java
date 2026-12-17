@@ -1,5 +1,7 @@
 package com.medibook.webapp.servlet;
 
+import com.google.gson.JsonObject;
+import com.medibook.webapp.util.View;
 import com.medibook.webapp.util.ApiClient;
 import com.medibook.webapp.util.ApiException;
 import com.medibook.webapp.util.ConfigUtil;
@@ -38,6 +40,14 @@ public class CancelServlet extends HttpServlet {
                 + "/api/appointments/" + appointmentId + "/cancel";
 
         try {
+            JsonObject appointment = ApiClient.getObject(
+                    ConfigUtil.serviceUrl("appointment.service.url") + "/api/appointments/" + appointmentId);
+            if (!patientId.toString().equals(View.text(appointment, "patient_id"))) {
+                throw new ApiException(404, "Appointment not found.");
+            }
+            if (!"CONFIRMED".equals(View.text(appointment, "status"))) {
+                throw new ApiException(409, "Only confirmed appointments can be cancelled.");
+            }
             ApiClient.putObject(url);
             response.sendRedirect(request.getContextPath() + "/my-appointments?cancelled=1");
         } catch (ApiException e) {

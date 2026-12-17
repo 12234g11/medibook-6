@@ -169,6 +169,9 @@ def verify_slot(slot_id, doctor_id):
         f"{DOCTOR_SERVICE_URL}/api/slots/{slot_id}"
     )
 
+    if not all(key in slot for key in ("doctor_id", "slot_id", "slot_date", "start_time")):
+        raise BookingError("SERVICE_UNAVAILABLE", "Invalid slot response", 503)
+
     if slot["doctor_id"] != doctor_id:
         raise BookingError(
             "VALIDATION_ERROR",
@@ -182,10 +185,10 @@ def verify_slot(slot_id, doctor_id):
 # Retrieve Doctor Details
 def get_doctor(doctor_id):
 
-    return call_service(
-        "GET",
-        f"{DOCTOR_SERVICE_URL}/api/doctors/{doctor_id}"
-    )
+    doctor = call_service("GET", f"{DOCTOR_SERVICE_URL}/api/doctors/{doctor_id}")
+    if not all(key in doctor for key in ("doctor_id", "name", "room")):
+        raise BookingError("SERVICE_UNAVAILABLE", "Invalid doctor response", 503)
+    return doctor
 
 
 # Step 4: Reserve Slot
@@ -281,7 +284,7 @@ def create_invoice(appointment_id, patient_id, doctor_id):
         "booking_fee"
     ]
 
-    if not all(field in invoice for field in required_fields):
+    if not all(type(invoice.get(field)) in (int, float) for field in required_fields):
         raise BookingError(
             "SERVICE_UNAVAILABLE",
             "Invalid invoice response",
@@ -331,7 +334,7 @@ def compensate_booking(slot_id, appointment_id=None):
 # Step 7: Send Confirmation Notification
 def send_notification(appointment_id):
 
-    call_service(
+    result = call_service(
         "POST",
         f"{NOTIFICATION_SERVICE_URL}/api/notifications/send",
         expected_status=201,
@@ -340,6 +343,8 @@ def send_notification(appointment_id):
             "type": "CONFIRMED"
         }
     )
+    if result.get("logged") != 2:
+        raise BookingError("SERVICE_UNAVAILABLE", "Invalid notification response", 503)
 
 
 # Main Booking Orchestrator
