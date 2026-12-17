@@ -419,6 +419,35 @@ def send_notification():
         if connection is not None:
             connection.close()
 
+
+def positive_id(value):
+    return isinstance(value, str) and value.isascii() and value.isdigit() and 0 < int(value) <= 2147483647
+
+
+@app.get("/api/notifications")
+def list_notifications():
+    patient_id = request.args.get("patient_id")
+    if not positive_id(patient_id):
+        return error_response("VALIDATION_ERROR", "patient_id must be a positive integer", 400)
+    with get_db_connection() as connection:
+        with connection.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                "SELECT notification_id, appointment_id, patient_id, channel, type, message, sent_at "
+                "FROM notification_log WHERE patient_id = %s ORDER BY sent_at DESC, notification_id DESC",
+                (int(patient_id),)
+            )
+            rows = cursor.fetchall()
+    for row in rows:
+        row["sent_at"] = row["sent_at"].isoformat()
+    return jsonify(rows), 200
+
+
+@app.errorhandler(mysql.connector.Error)
+def handle_database_error(error):
+    app.logger.exception("Notification database error")
+    return error_response("SERVICE_UNAVAILABLE", "Notification database is unavailable", 503)
+
+
 # --------------------------------------------------
 # HTTP error handlers
 # --------------------------------------------------
