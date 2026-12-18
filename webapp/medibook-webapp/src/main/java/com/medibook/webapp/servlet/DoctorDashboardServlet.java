@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,9 @@ import java.util.Map;
 public class DoctorDashboardServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
+
+    /** First day of the sample slots. */
+    private static final String DEFAULT_DATE = "2026-12-27";
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -63,6 +67,19 @@ public class DoctorDashboardServlet extends HttpServlet {
             selectedDoctorId = doctors.get(0).get("doctor_id");
         }
 
+        String selectedDate = request.getParameter("date");
+
+        if (selectedDate == null || selectedDate.isBlank()) {
+            selectedDate = DEFAULT_DATE;
+        }
+
+        if (!selectedDate.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+            ErrorPage.show(request, response,
+                    new ApiException(400, "Enter the date as YYYY-MM-DD."),
+                    "/doctor-dashboard");
+            return;
+        }
+
         List<Map<String, String>> appointments = new ArrayList<>();
 
         String selectedDoctorName = "";
@@ -84,17 +101,13 @@ public class DoctorDashboardServlet extends HttpServlet {
             }
 
             try {
-                JsonObject payload = ApiClient.getObject(
-                        ConfigUtil.serviceUrl("doctor.service.url")
-                        + "/api/doctors/"
-                        + selectedDoctorId
-                        + "/appointments");
+                // F1: GET /api/appointments?doctor_id=..&date=.. on the Appointment service.
+                JsonArray rawAppts = ApiClient.getArray(
+                        ConfigUtil.serviceUrl("appointment.service.url")
+                        + "/api/appointments?doctor_id=" + selectedDoctorId
+                        + "&date=" + selectedDate);
 
-                JsonArray rawAppts =
-                        payload.has("appointments")
-                        && payload.get("appointments").isJsonArray()
-                        ? payload.getAsJsonArray("appointments")
-                        : new JsonArray();
+                Map<String, String> patientNames = new HashMap<>();
 
                 for (JsonElement el : rawAppts) {
 
@@ -103,35 +116,22 @@ public class DoctorDashboardServlet extends HttpServlet {
                     }
 
                     JsonObject appt = el.getAsJsonObject();
+                    String patientId = View.text(appt, "patient_id");
+
+                    if (!patientNames.containsKey(patientId)) {
+                        patientNames.put(patientId, patientName(patientId));
+                    }
 
                     Map<String, String> row = new LinkedHashMap<>();
 
-                    row.put("appointment_id",
-                            View.text(appt, "appointment_id"));
-
-                    row.put("patient_id",
-                            View.text(appt, "patient_id"));
-
-                    row.put("patient_name",
-                            extractNestedOrFlat(
-                                    appt, "patient", "name", "patient_name"));
-
-                    row.put("slot_id",
-                            View.text(appt, "slot_id"));
-
-                    row.put("slot_date",
-                            extractNestedOrFlat(
-                                    appt, "slot", "slot_date", "slot_date"));
-
-                    row.put("start_time",
-                            extractNestedOrFlat(
-                                    appt, "slot", "start_time", "start_time"));
-
-                    row.put("reason",
-                            View.text(appt, "reason"));
-
-                    row.put("status",
-                            View.text(appt, "status"));
+                    row.put("appointment_id", View.text(appt, "appointment_id"));
+                    row.put("patient_id", patientId);
+                    row.put("patient_name", patientNames.get(patientId));
+                    row.put("slot_id", View.text(appt, "slot_id"));
+                    row.put("slot_date", View.text(appt, "slot_date"));
+                    row.put("start_time", View.text(appt, "start_time"));
+                    row.put("reason", View.text(appt, "reason"));
+                    row.put("status", View.text(appt, "status"));
 
                     appointments.add(row);
                 }
@@ -155,7 +155,27 @@ public class DoctorDashboardServlet extends HttpServlet {
 
         request.setAttribute("appointments", appointments);
 
+        request.setAttribute("selectedDate", selectedDate);
+
+        request.setAttribute("completed",
+                "1".equals(request.getParameter("completed")));
+
         request.getRequestDispatcher("/doctor.jsp").forward(request, response);
+    }
+
+    /** The patient's name from the Patient service; a missing patient is shown as unknown. */
+    private static String patientName(String patientId) throws ApiException {
+        try {
+            JsonObject patient = ApiClient.getObject(
+                    ConfigUtil.serviceUrl("patient.service.url")
+                    + "/api/patients/" + patientId);
+            return View.text(patient, "name");
+        } catch (ApiException e) {
+            if (e.getStatus() == 404) {
+                return "Unknown patient";
+            }
+            throw e;
+        }
     }
 
     private String extractNestedOrFlat(

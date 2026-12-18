@@ -28,6 +28,12 @@
 
     List<Map<String, String>> appointments =
             (List<Map<String, String>>) request.getAttribute("appointments");
+
+    String selectedDate =
+            (String) request.getAttribute("selectedDate");
+
+    boolean justCompleted =
+            Boolean.TRUE.equals(request.getAttribute("completed"));
 %>
 
 <!DOCTYPE html>
@@ -246,6 +252,13 @@
 
             </select>
 
+            <label for="date">
+                <strong>Date:</strong>
+            </label>
+
+            <input type="date" id="date" name="date"
+                   value="<%= View.escape(selectedDate) %>" required>
+
             <button type="submit" class="primary">
                 Load Schedule
             </button>
@@ -282,10 +295,17 @@
 
     </div>
 
+    <% if (justCompleted) { %>
+        <div class="empty" style="color:#047857;background:#ecfdf5;margin-bottom:16px;">
+            The visit was marked as completed.
+        </div>
+    <% } %>
+
     <% if (appointments == null || appointments.isEmpty()) { %>
 
         <div class="empty">
-            No appointments found for the selected doctor.
+            No appointments found for the selected doctor on
+            <%= View.escape(selectedDate) %>.
         </div>
 
     <% } else { %>
@@ -299,6 +319,7 @@
                     <th>Patient</th>
                     <th>Reason</th>
                     <th>Status</th>
+                    <th>Action</th>
                 </tr>
             </thead>
 
@@ -354,6 +375,26 @@
                             <span class="badge badge-<%= View.escape(badgeStatus) %>">
                                 <%= View.escape(status) %>
                             </span>
+                        </td>
+
+                        <td>
+                            <% if ("CONFIRMED".equals(status)) { %>
+                                <form method="post"
+                                      action="<%= request.getContextPath() %>/complete-appointment"
+                                      style="margin:0;">
+                                    <input type="hidden" name="appointment_id"
+                                           value="<%= View.escape(appt.get("appointment_id")) %>">
+                                    <input type="hidden" name="doctor_id"
+                                           value="<%= View.escape(selectedDoctorId) %>">
+                                    <input type="hidden" name="date"
+                                           value="<%= View.escape(selectedDate) %>">
+                                    <button type="submit" class="primary">
+                                        Mark completed
+                                    </button>
+                                </form>
+                            <% } else { %>
+                                &mdash;
+                            <% } %>
                         </td>
 
                     </tr>

@@ -213,7 +213,7 @@ The [Doctor Service guide](services/doctor/README.md) explains the Doctor endpoi
 
 - Phase 1 – Foundations: implemented in the current project snapshot.
 - Phase 2: Billing quotes and invoices, Appointment booking and lookups, Notification confirmation and history, and the JSP quote-to-confirmation flow are integrated.
-- Phase 3: patient appointment history and My Appointments are implemented on this branch. Invoice cancellation and four notification types are available. Appointment cancellation and completion, the doctor dashboard and optional rescheduling remain separate team tasks.
+- Phase 3: the full system is integrated. Appointment `cancel` and `complete` (with the Billing, Doctor & Schedule and Patient steps), invoice cancellation, the four notification types, patient history and My Appointments, the error page, the F1 doctor dashboard and the bonus F2 reschedule are all implemented. See "Phase 3 - Final Integration" below.
 
 
 ## Phase 2 - Appointment Creation
@@ -279,3 +279,40 @@ Ahmed Sheref Sayed (20230542): patient history and My Appointments, on
 `feature/patient-history-phase3` based on `feature/phase2-final-integration`.
 See the [Patient Service guide](services/patient/README.md#phase-3-my-appointments)
 for the request flow, configuration, Postman checks and testing limits.
+
+
+## Phase 3 - Final Integration
+
+Omar Betawy (20230263): Phase 3 integration, the F1 doctor dashboard backend and page, the bonus F2 reschedule backend, Postman tests and this README.
+
+### Appointment Service additions
+
+| Method | Endpoint | Description | Errors |
+| --- | --- | --- | --- |
+| GET | `/api/appointments?doctor_id=1&date=2026-12-27` | F1: a doctor's appointments, optionally for one date. Each row also has `slot_date` and `start_time`, sorted by time. The Appointment table has no date, so each slot is read from Doctor & Schedule. | 400 (bad `doctor_id` or `date`), 503 |
+| PUT | `/api/appointments/{id}/reschedule` | F2 (bonus): body `{"new_slot_id": 6}`, same doctor only, `CONFIRMED` appointments only. | 400, 404, 409 `SLOT_NOT_AVAILABLE`, 409 `INVALID_STATUS`, 503 |
+
+Reschedule order: reserve the new slot, release the old slot, update `slot_id`, then send a `RESCHEDULED` notification. If a later step fails, the earlier steps are undone, so the old slot stays booked and the new one is freed. The invoice does not change because the doctor and the fee stay the same. A failed notification never fails the reschedule.
+
+### JSP pages
+
+| Page | Servlet | What it does |
+| --- | --- | --- |
+| `my-appointments.jsp` | `MyAppointmentsServlet`, `CancelServlet`, `RescheduleServlet` | The patient's appointments, with Cancel and Reschedule on `CONFIRMED` ones. |
+| `doctor.jsp` | `DoctorDashboardServlet`, `CompleteServlet` | Pick a doctor and a date, see that day's appointments with patient names, and press "Mark completed". |
+| `error.jsp` | all servlets | Shows the service's `error.message`, or "This service is temporarily unavailable, please try again." when a service is down. |
+
+### Failure behaviour
+
+- Booking: if the invoice cannot be created, the slot is released and the appointment is set to `CANCELLED` (503).
+- Cancel and complete check that Billing, Doctor & Schedule or Patient answer before they change anything, so a stopped service gives a clean 503 and leaves the appointment `CONFIRMED`.
+- A failed notification never fails booking, cancel, complete or reschedule.
+- A cancelled appointment frees its slot, and the slot can be booked again.
+
+### Testing Phase 3
+
+1. Start MySQL, the five services and Tomcat as in sections 6 to 10.
+2. Import `postman/medibook-6.postman_collection.json` and run the folder `Phase 3 - Person 1 - Cancellation & Completion`, then `Phase 3 - F1 Doctor dashboard and F2 Reschedule (Omar)`. The second folder books one appointment, reschedules it, lists it on the dashboard and completes it. It needs a disposable database with two free slots for the booking doctor.
+3. In the browser: sign in, book a slot, open My Appointments and cancel or reschedule it, then open Doctor Dashboard, choose the doctor and date `2026-12-27`, and press "Mark completed". After 3 completed visits the next quote shows the 10% loyalty discount.
+4. Stop one service at a time (the manual outage folders in the collection) and check that the other services answer with a JSON 503 error and never an HTML page.
+5. Unit tests that mock the network and database: `python -m unittest discover -s services/appointment/tests -v`.

@@ -5,7 +5,12 @@ import mysql.connector
 
 from config import SERVICE_NAME, PORT
 from booking import book_appointment, BookingError
-from lifecycle import cancel_appointment, complete_appointment
+from lifecycle import (
+    cancel_appointment,
+    complete_appointment,
+    list_for_doctor,
+    reschedule_appointment,
+)
 from db import get_db_connection
 
 
@@ -59,6 +64,14 @@ def positive_id(value):
 @app.get("/api/appointments")
 def list_appointments():
     patient_id = request.args.get("patient_id")
+    doctor_id = request.args.get("doctor_id")
+
+    # F1 doctor dashboard: ?doctor_id=1&date=2026-12-27
+    if patient_id is None and doctor_id is not None:
+        if not positive_id(doctor_id):
+            return error_response("VALIDATION_ERROR", "doctor_id must be a positive integer", 400)
+        return jsonify(list_for_doctor(int(doctor_id), request.args.get("date"))), 200
+
     if not positive_id(patient_id):
         return error_response("VALIDATION_ERROR", "patient_id must be a positive integer", 400)
     with get_db_connection() as connection:
@@ -147,6 +160,13 @@ def cancel(appointment_id):
 @app.route("/api/appointments/<int:appointment_id>/complete", methods=["PUT"])
 def complete(appointment_id):
     return jsonify(complete_appointment(appointment_id)), 200
+
+
+# Bonus F2: Reschedule Appointment
+@app.route("/api/appointments/<int:appointment_id>/reschedule", methods=["PUT"])
+def reschedule(appointment_id):
+    data = request.get_json(silent=True)
+    return jsonify(reschedule_appointment(appointment_id, data)), 200
 
 
 # Booking Error Handler
