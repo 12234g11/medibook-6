@@ -306,7 +306,7 @@
         },
         {
           "name": "Phase 2 - Manual compensation (Billing stopped)",
-          "description": "Run manually, only with Billing stopped, Appointment/Patient/Doctor running, and bookingSlotId AVAILABLE. This creates a real CANCELLED appointment. Verify SQL after the request: cancelled appointment, no invoice for its ID. Do not run entire collection blindly.",
+          "description": "Run manually only with Billing stopped, Appointment/Patient/Doctor running, and bookingSlotId AVAILABLE. After the failed booking, verify the slot is AVAILABLE, the appointment is CANCELLED, and the invoice is either absent (connection failed before Billing received it) or CANCELLED (ambiguous response cleanup). Do not run the entire collection blindly.",
           "item": [
             {
               "name": "Book - Billing Failure and Compensation",
@@ -347,7 +347,7 @@
                   }
                 },
                 "url": "{{appointmentUrl}}/api/appointments/book",
-                "description": "Precondition: Billing stopped, valid existing patient and available slot. Verify slot released and appointment cancelled; do not repeat unnecessarily."
+                "description": "Precondition: Billing stopped, valid existing patient and available slot. Expect HTTP 503; afterward run both verification requests below."
               },
               "response": []
             },
@@ -370,6 +370,62 @@
                 "header": [],
                 "url": "{{doctorUrl}}/api/slots/{{bookingSlotId}}",
                 "description": "Run immediately after compensation request; also verify appointments and invoices in MySQL."
+              },
+              "response": []
+            },
+            {
+              "name": "Verify Appointment Cancelled",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                      "const rows = pm.response.json();",
+                      "const slotId = Number(pm.collectionVariables.get(\"bookingSlotId\"));",
+                      "const patientId = Number(pm.collectionVariables.get(\"bookingPatientId\"));",
+                      "const failedBooking = rows.find(a => Number(a.slot_id) === slotId && Number(a.patient_id) === patientId);",
+                      "pm.test(\"Failed booking appointment exists\", function () { pm.expect(failedBooking).to.exist; });",
+                      "pm.test(\"Appointment is CANCELLED\", function () { pm.expect(failedBooking.status).to.eql(\"CANCELLED\"); });",
+                      "if (failedBooking) pm.collectionVariables.set(\"compensatedAppointmentId\", String(failedBooking.appointment_id));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{appointmentUrl}}/api/appointments?patient_id={{bookingPatientId}}",
+                "description": "Run after Book - Billing Failure and Compensation. It identifies the failed booking by patient_id + slot_id and saves its appointment ID for invoice verification."
+              },
+              "response": []
+            },
+            {
+              "name": "Verify Invoice Missing or Cancelled",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Invoice is absent or cancelled\", function () {",
+                      "    if (pm.response.code === 404) {",
+                      "        pm.expect(pm.response.json().error.code).to.eql(\"NOT_FOUND\");",
+                      "    } else {",
+                      "        pm.response.to.have.status(200);",
+                      "        pm.expect(pm.response.json().status).to.eql(\"CANCELLED\");",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{billingUrl}}/api/billing/invoices/{{compensatedAppointmentId}}",
+                "description": "Run after Verify Appointment Cancelled with Billing running. Expected 404 when no invoice was created, or 200 with status CANCELLED when Billing may have committed before a timeout."
               },
               "response": []
             }
@@ -565,6 +621,127 @@
                 "header": [],
                 "url": "{{appointmentUrl}}/api/appointments/{{phase3MissingId}}",
                 "description": "Ensure phase3MissingId is unused in appointments."
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Person 5 - Manual Service Dependency Tests (run individually)",
+          "description": "Manual fault-injection tests for Person 5. Use a valid patient and a fresh AVAILABLE slot matching bookingDoctorId. Stop only the named dependency before sending the request. Restart it before running verification requests or the next scenario. Do not run this folder as an automated sequence.",
+          "item": [
+            {
+              "name": "Book - Patient Service stopped (expect 503)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 503\", function () { pm.response.to.have.status(503); });",
+                      "pm.test(\"Standard SERVICE_UNAVAILABLE JSON\", function () {",
+                      "    pm.response.to.be.json;",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"SERVICE_UNAVAILABLE\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"patient_id\": {{bookingPatientId}},\n    \"doctor_id\": {{bookingDoctorId}},\n    \"slot_id\": {{bookingSlotId}},\n    \"reason\": \"Person 5 dependency outage test\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{appointmentUrl}}/api/appointments/book",
+                "description": "Stop Patient Service (5004). A fresh available slot must remain AVAILABLE because patient verification occurs before slot reservation."
+              },
+              "response": []
+            },
+            {
+              "name": "Book - Doctor Service stopped (expect 503)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 503\", function () { pm.response.to.have.status(503); });",
+                      "pm.test(\"Standard SERVICE_UNAVAILABLE JSON\", function () {",
+                      "    pm.response.to.be.json;",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"SERVICE_UNAVAILABLE\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n    \"patient_id\": {{bookingPatientId}},\n    \"doctor_id\": {{bookingDoctorId}},\n    \"slot_id\": {{bookingSlotId}},\n    \"reason\": \"Person 5 dependency outage test\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{appointmentUrl}}/api/appointments/book",
+                "description": "Keep Patient up and stop Doctor & Schedule (5002). The slot lookup must fail before reserve; after restarting Doctor, verify the slot is still AVAILABLE."
+              },
+              "response": []
+            },
+            {
+              "name": "Cancel - Doctor Service stopped (expect 503)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get(\"p1ManualAppointmentId\")) {",
+                      "    console.error(\"Run the Person 1 manual setup folder first with all services UP.\");",
+                      "    pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 503\", function () { pm.response.to.have.status(503); });",
+                      "pm.test(\"Standard SERVICE_UNAVAILABLE JSON\", function () {",
+                      "    pm.response.to.be.json;",
+                      "    pm.expect(pm.response.json().error.code).to.eql(\"SERVICE_UNAVAILABLE\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{appointmentUrl}}/api/appointments/{{p1ManualAppointmentId}}/cancel",
+                "description": "Run the existing Person 1 manual setup first. Keep Billing up, stop Doctor & Schedule (5002), then send this request. Appointment must remain CONFIRMED, slot BOOKED, and invoice ISSUED."
               },
               "response": []
             }
@@ -5753,6 +5930,10 @@
       "key": "p1ManualAppointmentId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "compensatedAppointmentId",
+      "value": ""
     }
   ]
 }
