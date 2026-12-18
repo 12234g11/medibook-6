@@ -1,6 +1,9 @@
 """Unit tests for Person 5 backend reliability changes.
 
-Run from services/appointment:
+Run from the project root:
+    python -m unittest discover -s services/appointment/tests -v
+
+Or from services/appointment:
     python -m unittest discover -s tests -v
 
 These tests mock network/database boundaries. They do not replace the live
@@ -8,7 +11,14 @@ Postman tests against MySQL and the five Flask services.
 """
 
 import unittest
+from pathlib import Path
+import sys
 from unittest.mock import patch
+
+# Make imports work both from the repository root and from this service folder.
+SERVICE_DIR = str(Path(__file__).resolve().parents[1])
+if SERVICE_DIR not in sys.path:
+    sys.path.insert(0, SERVICE_DIR)
 
 import requests
 
