@@ -1,0 +1,198 @@
+{
+  "info": {
+    "name": "MediBook-6 Phase 2 - Doctor",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run Read-only checks first. Mutation checks require a DISPOSABLE database. Billing invoice APIs must be ready for booking/notification success."
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5002"
+    },
+    {
+      "key": "doctor_id",
+      "value": "1"
+    },
+    {
+      "key": "slot_id",
+      "value": "1"
+    },
+    {
+      "key": "patient_id",
+      "value": "1"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Read-only checks",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/health",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown route",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/does-not-exist",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Team JSON error\", () => { const e=pm.response.json().error; pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Doctor details",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/doctors/{{doctor_id}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Fee and room contract\", () => { const d=pm.response.json(); pm.expect(d.consultation_fee).to.be.a(\"number\"); pm.expect(d).to.have.property(\"room\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Slot details",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/slots/{{slot_id}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Date and time format\", () => { const s=pm.response.json(); pm.expect(s.slot_date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); pm.expect(s.start_time).to.match(/^\\d{2}:\\d{2}$/); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid date",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/doctors/{{doctor_id}}/slots?date=invalid",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Team JSON error\", () => { const e=pm.response.json().error; pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Mutation checks - disposable database only",
+      "item": [
+        {
+          "name": "Reserve available slot",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/api/slots/{{slot_id}}/reserve",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject double reservation",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/api/slots/{{slot_id}}/reserve",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Team JSON error\", () => { const e=pm.response.json().error; pm.expect(e.code).to.be.a(\"string\"); pm.expect(e.message).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Release reserved slot",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/api/slots/{{slot_id}}/release",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
