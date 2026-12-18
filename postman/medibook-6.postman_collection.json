@@ -306,7 +306,11 @@
         },
         {
           "name": "Phase 2 - Manual compensation (Billing stopped)",
+<<<<<<< HEAD
           "description": "Run manually only with Billing stopped, Appointment/Patient/Doctor running, and bookingSlotId AVAILABLE. After the failed booking, verify the slot is AVAILABLE, the appointment is CANCELLED, and the invoice is either absent (connection failed before Billing received it) or CANCELLED (ambiguous response cleanup). Do not run the entire collection blindly.",
+=======
+          "description": "Run manually, only with Billing stopped, Appointment/Patient/Doctor running, and bookingSlotId AVAILABLE. This creates a real CANCELLED appointment. Verify SQL after the request: cancelled appointment, no invoice for its ID. Do not run entire collection blindly.",
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
           "item": [
             {
               "name": "Book - Billing Failure and Compensation",
@@ -347,7 +351,11 @@
                   }
                 },
                 "url": "{{appointmentUrl}}/api/appointments/book",
+<<<<<<< HEAD
                 "description": "Precondition: Billing stopped, valid existing patient and available slot. Expect HTTP 503; afterward run both verification requests below."
+=======
+                "description": "Precondition: Billing stopped, valid existing patient and available slot. Verify slot released and appointment cancelled; do not repeat unnecessarily."
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
               },
               "response": []
             },
@@ -372,6 +380,7 @@
                 "description": "Run immediately after compensation request; also verify appointments and invoices in MySQL."
               },
               "response": []
+<<<<<<< HEAD
             },
             {
               "name": "Verify Appointment Cancelled",
@@ -428,6 +437,8 @@
                 "description": "Run after Verify Appointment Cancelled with Billing running. Expected 404 when no invoice was created, or 200 with status CANCELLED when Billing may have committed before a timeout."
               },
               "response": []
+=======
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
             }
           ]
         },
@@ -625,6 +636,7 @@
               "response": []
             }
           ]
+<<<<<<< HEAD
         },
         {
           "name": "Person 5 - Manual Service Dependency Tests (run individually)",
@@ -746,6 +758,8 @@
               "response": []
             }
           ]
+=======
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
         }
       ]
     },
@@ -5930,10 +5944,13 @@
       "key": "p1ManualAppointmentId",
       "value": "",
       "type": "string"
+<<<<<<< HEAD
     },
     {
       "key": "compensatedAppointmentId",
       "value": ""
+=======
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
     }
   ]
 }

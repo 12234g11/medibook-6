@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 # Custom Booking Exception
 class BookingError(Exception):
+<<<<<<< HEAD
     """An API-safe error raised by the booking orchestrator.
 
     may_have_committed is True when a remote write may have completed even
@@ -27,11 +28,18 @@ class BookingError(Exception):
     """
 
     def __init__(self, code, message, status, may_have_committed=False):
+=======
+
+    def __init__(self, code, message, status):
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
         super().__init__(message)
         self.code = code
         self.message = message
         self.status = status
+<<<<<<< HEAD
         self.may_have_committed = may_have_committed
+=======
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
 
 
 # Step 1: Validate Booking Request
@@ -85,6 +93,7 @@ def validate_booking(data):
     return data
 
 
+<<<<<<< HEAD
 def request_may_have_committed(error):
     """Return True when a failed HTTP request may have reached its write."""
     if isinstance(error, requests.exceptions.Timeout):
@@ -112,6 +121,8 @@ def request_may_have_committed(error):
     return False
 
 
+=======
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
 # Helper: Call Another Service
 def call_service(method, url, expected_status=200,
                  require_json=True, **kwargs):
@@ -124,6 +135,7 @@ def call_service(method, url, expected_status=200,
             **kwargs
         )
 
+<<<<<<< HEAD
     except requests.exceptions.RequestException as error:
         # A timeout can happen after the remote service committed its write.
         # A connection failure before a response is normally a definite
@@ -134,6 +146,14 @@ def call_service(method, url, expected_status=200,
             503,
             may_have_committed=request_may_have_committed(error),
         ) from error
+=======
+    except requests.exceptions.RequestException:
+        raise BookingError(
+            "SERVICE_UNAVAILABLE",
+            "A required service is unavailable",
+            503
+        )
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
 
     if response.status_code == expected_status:
 
@@ -152,8 +172,12 @@ def call_service(method, url, expected_status=200,
             raise BookingError(
                 "SERVICE_UNAVAILABLE",
                 "Invalid response from another service",
+<<<<<<< HEAD
                 503,
                 may_have_committed=True,
+=======
+                503
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
             )
 
     if response.status_code in (404, 409):
@@ -187,10 +211,14 @@ def call_service(method, url, expected_status=200,
     raise BookingError(
         "SERVICE_UNAVAILABLE",
         "A required service failed to process the request",
+<<<<<<< HEAD
         503,
         # A remote 5xx can be returned after a write was committed. 4xx
         # responses are treated as rejected requests.
         may_have_committed=response.status_code >= 500,
+=======
+        503
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
     )
 
 
@@ -309,6 +337,7 @@ def cancel_saved_appointment(appointment_id):
 # Step 6: Create Invoice
 def create_invoice(appointment_id, patient_id, doctor_id):
 
+<<<<<<< HEAD
     try:
         invoice = call_service(
             "POST",
@@ -327,6 +356,18 @@ def create_invoice(appointment_id, patient_id, doctor_id):
         if error.code == "INVOICE_EXISTS":
             error.may_have_committed = True
         raise
+=======
+    invoice = call_service(
+        "POST",
+        f"{BILLING_SERVICE_URL}/api/billing/invoices",
+        expected_status=201,
+        json={
+            "appointment_id": appointment_id,
+            "patient_id": patient_id,
+            "doctor_id": doctor_id
+        }
+    )
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
 
     required_fields = [
         "total",
@@ -335,6 +376,7 @@ def create_invoice(appointment_id, patient_id, doctor_id):
     ]
 
     if not all(type(invoice.get(field)) in (int, float) for field in required_fields):
+<<<<<<< HEAD
         # Billing returned the expected create status, so the invoice may
         # already exist even though its response cannot be used.
         raise BookingError(
@@ -342,11 +384,18 @@ def create_invoice(appointment_id, patient_id, doctor_id):
             "Invalid invoice response",
             503,
             may_have_committed=True,
+=======
+        raise BookingError(
+            "SERVICE_UNAVAILABLE",
+            "Invalid invoice response",
+            503
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
         )
 
     return invoice
 
 
+<<<<<<< HEAD
 def cancel_invoice_for_compensation(appointment_id):
     """Cancel an invoice that may have been committed by a timed-out request.
 
@@ -420,22 +469,44 @@ def compensate_booking(
 
     try:
         release_slot(slot_id)
+=======
+# Compensation: Undo Failed Booking
+def compensate_booking(slot_id, appointment_id=None):
+
+    errors = []
+
+    try:
+        release_slot(slot_id)
+
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
     except BookingError:
         logger.exception("Failed to release slot %s", slot_id)
         errors.append("slot release")
 
     if appointment_id is not None:
+<<<<<<< HEAD
         try:
             cancel_saved_appointment(appointment_id)
         except mysql.connector.Error:
             logger.exception(
                 "Failed to cancel appointment %s",
                 appointment_id,
+=======
+
+        try:
+            cancel_saved_appointment(appointment_id)
+
+        except mysql.connector.Error:
+            logger.exception(
+                "Failed to cancel appointment %s",
+                appointment_id
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
             )
             errors.append("appointment cancellation")
 
     if errors:
         logger.error(
+<<<<<<< HEAD
             "Incomplete booking compensation for appointment %s: %s",
             appointment_id,
             ", ".join(errors),
@@ -444,6 +515,16 @@ def compensate_booking(
             "SERVICE_UNAVAILABLE",
             "Booking failed and compensation could not finish; manual reconciliation is required",
             503,
+=======
+            "Incomplete booking compensation: %s",
+            ", ".join(errors)
+        )
+
+        raise BookingError(
+            "SERVICE_UNAVAILABLE",
+            "Booking failed and compensation could not finish",
+            503
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
         )
 
 
@@ -513,12 +594,20 @@ def book_appointment(data):
             doctor_id
         )
 
+<<<<<<< HEAD
     except BookingError as invoice_error:
 
         compensate_booking(
             slot_id,
             appointment_id,
             invoice_may_exist=invoice_error.may_have_committed,
+=======
+    except BookingError:
+
+        compensate_booking(
+            slot_id,
+            appointment_id
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
         )
 
         raise BookingError(
@@ -534,11 +623,14 @@ def book_appointment(data):
         send_notification(appointment_id)
 
     except BookingError:
+<<<<<<< HEAD
         logger.warning(
             "Booking %s succeeded, but confirmation notification failed",
             appointment_id,
             exc_info=True,
         )
+=======
+>>>>>>> d63aace9cbbec977fdaad977a38112f3aafbaeea
         notification_status = "FAILED"
 
     # Step 8: Return Booking Response
