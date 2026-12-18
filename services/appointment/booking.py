@@ -20,11 +20,14 @@ logger = logging.getLogger(__name__)
 # Custom Booking Exception
 class BookingError(Exception):
 
-    def __init__(self, code, message, status):
+    def __init__(self, code, message, status, may_have_committed=False):
         super().__init__(message)
         self.code = code
         self.message = message
         self.status = status
+        # True when a remote write may have succeeded even though the caller
+        # did not receive a reliable success response (for example, a timeout).
+        self.may_have_committed = may_have_committed
 
 
 # Step 1: Validate Booking Request
@@ -81,6 +84,8 @@ def validate_booking(data):
 # Helper: Call Another Service
 def call_service(method, url, expected_status=200,
                  require_json=True, **kwargs):
+    method = method.upper()
+    is_write = method in {"POST", "PUT", "PATCH", "DELETE"}
 
     try:
         response = requests.request(
@@ -90,12 +95,38 @@ def call_service(method, url, expected_status=200,
             **kwargs
         )
 
-    except requests.exceptions.RequestException:
+    except requests.exceptions.Timeout as error:
+        raise BookingError(
+            "SERVICE_UNAVAILABLE",
+            "A required service timed out",
+            503,
+            may_have_committed=is_write
+        ) from error
+
+    except requests.exceptions.ConnectionError as error:
+        # A refused connection means the remote application did not accept
+        # the request. A reset/lost connection may happen after a write was
+        # committed, so treat write requests as ambiguous in that case.
+        message = str(error).lower()
+        connection_refused = (
+            "connection refused" in message
+            or "actively refused" in message
+            or "failed to establish a new connection" in message
+        )
         raise BookingError(
             "SERVICE_UNAVAILABLE",
             "A required service is unavailable",
-            503
-        )
+            503,
+            may_have_committed=is_write and not connection_refused
+        ) from error
+
+    except requests.exceptions.RequestException as error:
+        raise BookingError(
+            "SERVICE_UNAVAILABLE",
+            "A required service is unavailable",
+            503,
+            may_have_committed=is_write
+        ) from error
 
     if response.status_code == expected_status:
 
@@ -110,28 +141,30 @@ def call_service(method, url, expected_status=200,
 
             return result
 
-        except ValueError:
+        except ValueError as error:
             raise BookingError(
                 "SERVICE_UNAVAILABLE",
                 "Invalid response from another service",
-                503
-            )
+                503,
+                may_have_committed=is_write
+            ) from error
 
     if response.status_code in (404, 409):
 
         try:
             result = response.json()
-            error = result.get("error", {})
+            error_body = result.get("error", {})
 
-            if not isinstance(error, dict):
+            if not isinstance(error_body, dict):
                 raise ValueError("Invalid error format")
 
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError) as error:
             raise BookingError(
                 "SERVICE_UNAVAILABLE",
                 "Invalid response from another service",
-                503
-            )
+                503,
+                may_have_committed=is_write
+            ) from error
 
         default_code = (
             "NOT_FOUND"
@@ -139,16 +172,19 @@ def call_service(method, url, expected_status=200,
             else "INVALID_STATUS"
         )
 
+        code = error_body.get("code", default_code)
         raise BookingError(
-            error.get("code", default_code),
-            error.get("message", "Request failed"),
-            response.status_code
+            code,
+            error_body.get("message", "Request failed"),
+            response.status_code,
+            may_have_committed=(is_write and code == "INVOICE_EXISTS")
         )
 
     raise BookingError(
         "SERVICE_UNAVAILABLE",
         "A required service failed to process the request",
-        503
+        503,
+        may_have_committed=is_write and response.status_code >= 500
     )
 
 
@@ -267,16 +303,24 @@ def cancel_saved_appointment(appointment_id):
 # Step 6: Create Invoice
 def create_invoice(appointment_id, patient_id, doctor_id):
 
-    invoice = call_service(
-        "POST",
-        f"{BILLING_SERVICE_URL}/api/billing/invoices",
-        expected_status=201,
-        json={
-            "appointment_id": appointment_id,
-            "patient_id": patient_id,
-            "doctor_id": doctor_id
-        }
-    )
+    try:
+        invoice = call_service(
+            "POST",
+            f"{BILLING_SERVICE_URL}/api/billing/invoices",
+            expected_status=201,
+            json={
+                "appointment_id": appointment_id,
+                "patient_id": patient_id,
+                "doctor_id": doctor_id
+            }
+        )
+
+    except BookingError as error:
+        # A 409 INVOICE_EXISTS means there is already an invoice for this
+        # appointment. Other ambiguous write failures may also have committed.
+        if error.code == "INVOICE_EXISTS":
+            error.may_have_committed = True
+        raise
 
     required_fields = [
         "total",
@@ -288,16 +332,68 @@ def create_invoice(appointment_id, patient_id, doctor_id):
         raise BookingError(
             "SERVICE_UNAVAILABLE",
             "Invalid invoice response",
-            503
+            503,
+            may_have_committed=True
         )
 
     return invoice
 
 
 # Compensation: Undo Failed Booking
-def compensate_booking(slot_id, appointment_id=None):
+def compensate_booking(slot_id, appointment_id=None, invoice_may_exist=False):
+    """Best-effort saga compensation for a failed booking.
 
+    If Billing may have committed an invoice before its response was lost,
+    cancel it and verify the outcome before releasing the slot and cancelling
+    the appointment. All remaining compensation actions are attempted even
+    when one action fails.
+    """
     errors = []
+
+    if invoice_may_exist and appointment_id is not None:
+        invoice_url = (
+            f"{BILLING_SERVICE_URL}/api/billing/invoices/{appointment_id}"
+        )
+        cancel_url = invoice_url + "/cancel"
+
+        try:
+            cancelled = call_service("PUT", cancel_url)
+            if cancelled.get("status") != "CANCELLED":
+                errors.append("invoice cancellation")
+
+        except BookingError as error:
+            # There is no invoice to clean up if Billing explicitly says 404.
+            if error.code == "NOT_FOUND" and error.status == 404:
+                pass
+            else:
+                # A cancel timeout or "already cancelled" response is
+                # ambiguous. Verify the persisted invoice state with GET.
+                should_verify = (
+                    error.may_have_committed
+                    or (error.code == "INVALID_STATUS" and error.status == 409)
+                )
+
+                if should_verify:
+                    try:
+                        invoice = call_service("GET", invoice_url)
+                        if invoice.get("status") != "CANCELLED":
+                            errors.append("invoice cancellation")
+                    except BookingError as verification_error:
+                        if not (
+                            verification_error.code == "NOT_FOUND"
+                            and verification_error.status == 404
+                        ):
+                            logger.exception(
+                                "Could not verify invoice cleanup for appointment %s",
+                                appointment_id
+                            )
+                            errors.append("invoice cancellation")
+                else:
+                    logger.exception(
+                        "Failed to cancel invoice for appointment %s",
+                        appointment_id
+                    )
+                    errors.append("invoice cancellation")
 
     try:
         release_slot(slot_id)
@@ -307,7 +403,6 @@ def compensate_booking(slot_id, appointment_id=None):
         errors.append("slot release")
 
     if appointment_id is not None:
-
         try:
             cancel_saved_appointment(appointment_id)
 
@@ -397,11 +492,12 @@ def book_appointment(data):
             doctor_id
         )
 
-    except BookingError:
+    except BookingError as invoice_error:
 
         compensate_booking(
             slot_id,
-            appointment_id
+            appointment_id,
+            invoice_may_exist=invoice_error.may_have_committed
         )
 
         raise BookingError(
